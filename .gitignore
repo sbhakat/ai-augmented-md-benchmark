@@ -6,13 +6,11 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# Large MD / structural trajectory files
+# Large raw MD trajectory binaries
 *.xtc
 *.trr
 *.dcd
 *.nc
-*.cif
-*.pdb
 *.npz
 *.npy
 *.h5

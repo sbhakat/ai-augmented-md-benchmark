@@ -33,21 +33,23 @@ All MD topologies (`protuse.pdb`) and generative mmCIF ensembles (`306` residues
      * $\text{LG}_L$ (Salt bridge formed): $d < 0.45\text{ nm}$
      * $\text{LG}_U$ (Salt bridge broken): $d \ge 0.45\text{ nm}$
 
-### Reproducing the Analysis
+### Reproducing the Analysis (Zero-Config After Clone)
 
-All required MD feature pickles (`featuresaddfeatchi.pkl`, `featuresaddfeatchinosincos.pkl`, `distance-use.pkl`) and AF2/Holo COLVAR files are committed under [`data/`](data/).
+Everything needed to run the notebook or CLI script immediately after `git clone` is committed under [`data/`](data/):
+* **MD feature pickles & topology:** `data/featuresaddfeatchi.pkl`, `data/featuresaddfeatchinosincos.pkl`, `data/distance-use.pkl`, `data/protuse.pdb`
+* **Generative mmCIF ensembles:** `data/ensembles/ripk2-bioemu2-n200.cif`, `data/ensembles/RIPK2 300 Gibbs-1.cif`, `data/ensembles/Gibbs RIPK2 310-1.cif`
+* **Pre-featurized BioEmu-2 & Gibbs angles/distances (`.pkl` + `.csv`):** `data/featurized/{bioemu2,gibbs300,gibbs310}_angles_distances.{pkl,csv}`
+* **Reference COLVARs:** `data/colvar_af_combined.txt` (AF2 subsampling), `data/colvar_holo_combined.txt` (Holo PDBs)
 
 * **Interactive Jupyter Notebook (`msmneo` kernel):** [`ripk2_fes_and_msm.ipynb`](ripk2_fes_and_msm.ipynb)
-* **CLI Script:**
+* **CLI Script (runs out of the box from the repo root):**
 
 ```bash
-# Full run from raw MD feature pickles + mmCIF ensembles
-python systems/ripk2/run_ripk2.py \
-    --data-dir /path/to/RIPK2 \
-    --save-cache /tmp/ripk2_fes_cache.npz
+# Full end-to-end run (MSM + mmCIF featurization + CSVs + figures)
+python systems/ripk2/run_ripk2.py
 
-# Fast regeneration of figures and CSV tables from cache
-python systems/ripk2/run_ripk2.py --cache /tmp/ripk2_fes_cache.npz
+# Re-extract only BioEmu-2 & Gibbs angle/distance pickles and CSVs from mmCIFs
+python systems/ripk2/run_ripk2.py --featurize-only
 ```
 
 ---

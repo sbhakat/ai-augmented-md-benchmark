@@ -42,13 +42,31 @@ from msmneo_bench import (  # noqa: E402
 # -----------------------------------------------------------------------------
 # RIPK2 Residue Mapping (canonical numbering has a +4 offset vs. local 1-based)
 #   Lys47  -> LYS 43  (0-based resid 42)
+#   Arg65  -> ARG 61  (0-based resid 60)
 #   Glu66  -> GLU 62  (0-based resid 61)
+#   Glu68  -> GLU 64  (0-based resid 63)
+#   Asp164 -> ASP 160 (0-based resid 159)
 #   Phe165 -> PHE 161 (0-based resid 160)
+#   Ser168 -> SER 164 (0-based resid 163)
+#   Trp170 -> TRP 166 (0-based resid 165)
+#   Arg171 -> ARG 167 (0-based resid 166)
 # -----------------------------------------------------------------------------
 RESID_LYS47 = 42
+RESID_ARG65 = 60
 RESID_GLU66 = 61
+RESID_GLU68 = 63
+RESID_ASP164 = 159
 RESID_PHE165 = 160
+RESID_SER168 = 163
+RESID_TRP170 = 165
+RESID_ARG171 = 166
 SALT_BRIDGE_CUTOFF_NM = 0.45
+
+ENSEMBLE_CIFS = {
+    "bioemu2": "ripk2-bioemu2-n200.cif",
+    "gibbs300": "RIPK2 300 Gibbs-1.cif",
+    "gibbs310": "Gibbs RIPK2 310-1.cif",
+}
 
 STATE_KEYS = [
     "DI_N_LG_L",
@@ -139,14 +157,108 @@ def classify_di_lg(
     return {k: float(np.sum(w[m])) for k, m in masks.items()}
 
 
+def featurize_generative_ensembles(
+    cif_dir: Path,
+    featurized_out_dir: Path | None = None,
+) -> dict[str, dict[str, np.ndarray]]:
+    """Extract side-chain angles and key inter-residue distances from BioEmu-2 & Gibbs mmCIFs.
+
+    Saves per-ensemble `.pkl` (dict of numpy arrays) and `.csv` tables if
+    ``featurized_out_dir`` is provided.
+    """
+    results: dict[str, dict[str, np.ndarray]] = {}
+    if featurized_out_dir is not None:
+        featurized_out_dir.mkdir(parents=True, exist_ok=True)
+
+    for key, fn in ENSEMBLE_CIFS.items():
+        cif_path = cif_dir / fn
+        if not cif_path.exists():
+            cif_path = cif_dir / "ensembles" / fn
+        traj = load_ensemble(cif_path)
+
+        phe_c1, phe_c2 = extract_residue_chi1_chi2(traj, RESID_PHE165, expected_resname="PHE")
+        trp_c1, trp_c2 = extract_residue_chi1_chi2(traj, RESID_TRP170, expected_resname="TRP")
+
+        d_lys47_glu66 = extract_atom_pair_distance(
+            traj, RESID_LYS47, "NZ", RESID_GLU66, "CD", "LYS", "GLU"
+        )
+        d_glu68_trp170 = extract_atom_pair_distance(
+            traj, RESID_GLU68, "CG", RESID_TRP170, "NE1", "GLU", "TRP"
+        )
+        d_arg65_nh2_ser168 = extract_atom_pair_distance(
+            traj, RESID_ARG65, "NH2", RESID_SER168, "OG", "ARG", "SER"
+        )
+        d_arg65_nh1_ser168 = extract_atom_pair_distance(
+            traj, RESID_ARG65, "NH1", RESID_SER168, "OG", "ARG", "SER"
+        )
+        d_arg171_asp164 = extract_atom_pair_distance(
+            traj, RESID_ARG171, "CA", RESID_ASP164, "CA", "ARG", "ASP"
+        )
+        d_glu66_phe165 = extract_atom_pair_distance(
+            traj, RESID_GLU66, "CA", RESID_PHE165, "CZ", "GLU", "PHE"
+        )
+        d_lys47_phe165 = extract_atom_pair_distance(
+            traj, RESID_LYS47, "CA", RESID_PHE165, "CZ", "LYS", "PHE"
+        )
+
+        feat_dict: dict[str, np.ndarray] = {
+            "phe165_chi1_rad": phe_c1,
+            "phe165_chi2_rad": phe_c2,
+            "phe165_chi1_chi2_sincos": np.column_stack(
+                [np.sin(phe_c1), np.cos(phe_c1), np.sin(phe_c2), np.cos(phe_c2)]
+            ),
+            "trp170_chi1_rad": trp_c1,
+            "trp170_chi2_rad": trp_c2,
+            "dist_lys47_nz_glu66_cd_nm": d_lys47_glu66,
+            "dist_glu68_cg_trp170_ne1_nm": d_glu68_trp170,
+            "dist_arg65_nh2_ser168_og_nm": d_arg65_nh2_ser168,
+            "dist_arg65_nh1_ser168_og_nm": d_arg65_nh1_ser168,
+            "dist_arg171_ca_asp164_ca_nm": d_arg171_asp164,
+            "dist_glu66_ca_phe165_cz_nm": d_glu66_phe165,
+            "dist_lys47_ca_phe165_cz_nm": d_lys47_phe165,
+        }
+        results[key] = feat_dict
+
+        if featurized_out_dir is not None:
+            pkl_path = featurized_out_dir / f"{key}_angles_distances.pkl"
+            with open(pkl_path, "wb") as f:
+                pickle.dump(feat_dict, f)
+            df = pd.DataFrame({
+                "model_index": np.arange(len(phe_c1)),
+                "phe165_chi1_rad": np.round(phe_c1, 6),
+                "phe165_chi2_rad": np.round(phe_c2, 6),
+                "trp170_chi1_rad": np.round(trp_c1, 6),
+                "trp170_chi2_rad": np.round(trp_c2, 6),
+                "dist_lys47_nz_glu66_cd_nm": np.round(d_lys47_glu66, 6),
+                "dist_glu68_cg_trp170_ne1_nm": np.round(d_glu68_trp170, 6),
+                "dist_arg65_nh2_ser168_og_nm": np.round(d_arg65_nh2_ser168, 6),
+                "dist_arg65_nh1_ser168_og_nm": np.round(d_arg65_nh1_ser168, 6),
+                "dist_arg171_ca_asp164_ca_nm": np.round(d_arg171_asp164, 6),
+                "dist_glu66_ca_phe165_cz_nm": np.round(d_glu66_phe165, 6),
+                "dist_lys47_ca_phe165_cz_nm": np.round(d_lys47_phe165, 6),
+            })
+            df.to_csv(featurized_out_dir / f"{key}_angles_distances.csv", index=False)
+            print(f"      Saved featurized {key} ({len(phe_c1)} models) -> {pkl_path.name} & .csv")
+
+    return results
+
+
+def _resolve_file(data_dir: Path, candidates: list[str]) -> Path:
+    for rel in candidates:
+        p = data_dir / rel
+        if p.exists():
+            return p
+    raise FileNotFoundError(f"None of {candidates} found under {data_dir}")
+
+
 def compute_from_raw(data_dir: Path, cache_out: Path | None = None) -> dict[str, np.ndarray]:
     """Build the Phe165 MSM from MD pickles and extract all generative/reference CVs."""
     print(f"[1/4] Loading MD features from {data_dir}...")
-    with open(data_dir / "featuresaddfeatchi.pkl", "rb") as f:
+    with open(_resolve_file(data_dir, ["featuresaddfeatchi.pkl"]), "rb") as f:
         transfeatures = pickle.load(f)
-    with open(data_dir / "featuresaddfeatchinosincos.pkl", "rb") as f:
+    with open(_resolve_file(data_dir, ["featuresaddfeatchinosincos.pkl"]), "rb") as f:
         features = pickle.load(f)
-    with open(data_dir / "Analysis-new/distance-use.pkl", "rb") as f:
+    with open(_resolve_file(data_dir, ["distance-use.pkl", "Analysis-new/distance-use.pkl"]), "rb") as f:
         distance_use = pickle.load(f)
 
     feat_cat = np.concatenate(features).astype(np.float64)
@@ -162,23 +274,11 @@ def compute_from_raw(data_dir: Path, cache_out: Path | None = None) -> dict[str,
     xc_lg, yc_lg, f_lg = compute_fes_2d(feat_cat[:, 0], lys_glu_md, msm_res.weights, nbins=100)
 
     print("[3/4] Loading AF2 subsampling and Holo PDB references...")
-    colvar_af = np.loadtxt(data_dir / "COLVAR-AF/COLVAR-combined-nohash")
-    colvar_holo = np.loadtxt(data_dir / "ripk2-pdbs/COLVAR-combined-nohash")
+    colvar_af = np.loadtxt(_resolve_file(data_dir, ["colvar_af_combined.txt", "COLVAR-AF/COLVAR-combined-nohash"]))
+    colvar_holo = np.loadtxt(_resolve_file(data_dir, ["colvar_holo_combined.txt", "ripk2-pdbs/COLVAR-combined-nohash"]))
 
     print("[4/4] Extracting BioEmu-2 and Gibbs (300 K, 310 K) CVs from mmCIF ensembles...")
-    extracted = {}
-    for key, fn in [
-        ("bioemu2", "ripk2-bioemu2-n200.cif"),
-        ("gibbs300", "RIPK2 300 Gibbs-1.cif"),
-        ("gibbs310", "Gibbs RIPK2 310-1.cif"),
-    ]:
-        traj = load_ensemble(data_dir / fn)
-        c1, c2 = extract_residue_chi1_chi2(traj, RESID_PHE165, expected_resname="PHE")
-        lg = extract_atom_pair_distance(
-            traj, RESID_LYS47, "NZ", RESID_GLU66, "CD",
-            expected_resname1="LYS", expected_resname2="GLU",
-        )
-        extracted[key] = (c1, c2, lg)
+    featurized = featurize_generative_ensembles(data_dir, featurized_out_dir=data_dir / "featurized")
 
     bundle = {
         "xc_chi": xc_chi, "yc_chi": yc_chi, "f_chi": f_chi,
@@ -186,15 +286,15 @@ def compute_from_raw(data_dir: Path, cache_out: Path | None = None) -> dict[str,
         "md_probs_vec": np.array([md_probs[k] for k in STATE_KEYS], dtype=np.float64),
         "af_chi1": colvar_af[:, 3], "af_chi2": colvar_af[:, 4], "af_lysglu": colvar_af[:, 11],
         "holo_chi1": colvar_holo[:, 1], "holo_chi2": colvar_holo[:, 2],
-        "bioemu2_chi1": extracted["bioemu2"][0],
-        "bioemu2_chi2": extracted["bioemu2"][1],
-        "bioemu2_lysglu": extracted["bioemu2"][2],
-        "gibbs300_chi1": extracted["gibbs300"][0],
-        "gibbs300_chi2": extracted["gibbs300"][1],
-        "gibbs300_lysglu": extracted["gibbs300"][2],
-        "gibbs310_chi1": extracted["gibbs310"][0],
-        "gibbs310_chi2": extracted["gibbs310"][1],
-        "gibbs310_lysglu": extracted["gibbs310"][2],
+        "bioemu2_chi1": featurized["bioemu2"]["phe165_chi1_rad"],
+        "bioemu2_chi2": featurized["bioemu2"]["phe165_chi2_rad"],
+        "bioemu2_lysglu": featurized["bioemu2"]["dist_lys47_nz_glu66_cd_nm"],
+        "gibbs300_chi1": featurized["gibbs300"]["phe165_chi1_rad"],
+        "gibbs300_chi2": featurized["gibbs300"]["phe165_chi2_rad"],
+        "gibbs300_lysglu": featurized["gibbs300"]["dist_lys47_nz_glu66_cd_nm"],
+        "gibbs310_chi1": featurized["gibbs310"]["phe165_chi1_rad"],
+        "gibbs310_chi2": featurized["gibbs310"]["phe165_chi2_rad"],
+        "gibbs310_lysglu": featurized["gibbs310"]["dist_lys47_nz_glu66_cd_nm"],
     }
     if cache_out is not None:
         cache_out.parent.mkdir(parents=True, exist_ok=True)
@@ -406,20 +506,25 @@ def export_tables_and_figures(bundle: dict[str, np.ndarray], out_dir: Path) -> N
 
 
 def main() -> None:
+    default_data_dir = Path(__file__).resolve().parent / "data"
     parser = argparse.ArgumentParser(description="Run RIPK2 AI-augmented MD-MSM vs. Generative AI benchmark.")
-    parser.add_argument("--data-dir", type=Path, default=None, help="Path to RIPK2 raw MD/CIF data directory.")
+    parser.add_argument("--data-dir", type=Path, default=default_data_dir, help="Path to RIPK2 data directory (defaults to systems/ripk2/data).")
     parser.add_argument("--cache", type=Path, default=None, help="Load precomputed FES/CV cache (.npz) instead of rebuilding MSM.")
     parser.add_argument("--save-cache", type=Path, default=None, help="Optional path to save computed .npz cache.")
+    parser.add_argument("--featurize-only", action="store_true", help="Only extract and save BioEmu-2/Gibbs angle & distance pickles/CSVs.")
     parser.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent, help="Output directory for figures/ and results/.")
     args = parser.parse_args()
+
+    if args.featurize_only:
+        print(f"Extracting generative ensemble features from {args.data_dir}...")
+        featurize_generative_ensembles(args.data_dir, featurized_out_dir=args.data_dir / "featurized")
+        return
 
     if args.cache is not None:
         print(f"Loading cached FES and CVs from {args.cache}...")
         bundle = dict(np.load(args.cache))
-    elif args.data_dir is not None:
-        bundle = compute_from_raw(args.data_dir, cache_out=args.save_cache)
     else:
-        parser.error("Provide either --data-dir or --cache.")
+        bundle = compute_from_raw(args.data_dir, cache_out=args.save_cache)
 
     export_tables_and_figures(bundle, args.out_dir)
 
