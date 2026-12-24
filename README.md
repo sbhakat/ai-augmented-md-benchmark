@@ -12,7 +12,7 @@ Generative AI algorithms such as **BioEmu-2** and **Gibbs** promise rapid sampli
 2. **Coupled allosteric and catalytic transitions** (e.g., DFG-Phe flipping coupled to $\alpha$C-helix salt-bridge dynamics in kinases).
 3. **Thermodynamic Boltzmann weights** relative to equilibrium free energy surfaces (FES) reconstructed via **AI-augmented molecular simulation** (enhanced/adaptive MD + Markov State Modeling).
 
-This repository provides a modular, reproducible **`msmneo`-compatible** codebase (`deeptime` + `mdtraj`, replacing legacy `pyemma`) to project generative ensembles onto MSM-reweighted free energy landscapes and quantify macrostate population agreement across multiple protein systems.
+This repository provides a modular, reproducible codebase built on [**MSMBuilder Neo (`msmbuilder-neo`)**](https://github.com/sbhakat/msmbuilder-neo) (with `deeptime` and `mdtraj`) to project generative ensembles onto MSM-reweighted free energy landscapes and quantify macrostate population agreement across multiple protein systems.
 
 ---
 
@@ -50,11 +50,15 @@ ai-augmented-md-benchmark/
 
 ---
 
-## Environment Setup (`msmneo`)
+## Environment Setup (`msmneo` / MSMBuilder Neo)
 
-All scripts and notebooks are written natively for the **`msmneo`** Python 3.12 environment (`deeptime`, `mdtraj`, `numpy`, `scipy`, `pandas`, `matplotlib`, `seaborn`):
+All scripts and notebooks are compatible with [**MSMBuilder Neo**](https://github.com/sbhakat/msmbuilder-neo) ([docs](https://sbhakat.github.io/msmbuilder-neo/)) on modern Python ($\ge 3.10$, NumPy 2) with the `deeptime` extra:
 
 ```bash
+# Option 1: Install MSMBuilder Neo directly via pip
+pip install "msmbuilder-neo[deeptime]" matplotlib seaborn pandas
+
+# Option 2: Create the full msmneo micromamba/conda environment
 micromamba create -f environment.yml
 micromamba activate msmneo
 ```
