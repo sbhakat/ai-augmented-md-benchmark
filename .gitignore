@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Large MD / structural data files (keep raw trajectories/pickles out of git)
+*.xtc
+*.trr
+*.dcd
+*.nc
+*.pkl
+*.pickle
+*.cif
+*.pdb
+*.npz
+*.npy
+*.h5
+*.hdf5
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
