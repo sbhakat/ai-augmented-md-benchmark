@@ -6,13 +6,11 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# Large MD / structural data files (keep raw trajectories/pickles out of git)
+# Large MD / structural trajectory files
 *.xtc
 *.trr
 *.dcd
 *.nc
-*.pkl
-*.pickle
 *.cif
 *.pdb
 *.npz

@@ -35,6 +35,11 @@ All MD topologies (`protuse.pdb`) and generative mmCIF ensembles (`306` residues
 
 ### Reproducing the Analysis
 
+All required MD feature pickles (`featuresaddfeatchi.pkl`, `featuresaddfeatchinosincos.pkl`, `distance-use.pkl`) and AF2/Holo COLVAR files are committed under [`data/`](data/).
+
+* **Interactive Jupyter Notebook (`msmneo` kernel):** [`ripk2_fes_and_msm.ipynb`](ripk2_fes_and_msm.ipynb)
+* **CLI Script:**
+
 ```bash
 # Full run from raw MD feature pickles + mmCIF ensembles
 python systems/ripk2/run_ripk2.py \
