@@ -1,5 +1,7 @@
 # RIPK2 Kinase Conformational Landscape Benchmark
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sbhakat/ai-augmented-md-benchmark/blob/main/systems/ripk2/ripk2_fes_and_msm.ipynb)
+
 Comparison of **AI-augmented MD-MSM** against **AF2 Subsampling**, **BioEmu-2**, and **Gibbs (300 K, 310 K)** ensembles for receptor-interacting serine/threonine-protein kinase 2 (**RIPK2**).
 
 ---
@@ -41,7 +43,7 @@ Everything needed to run the notebook or CLI script immediately after `git clone
 * **Pre-featurized BioEmu-2 & Gibbs angles/distances (`.pkl` + `.csv`):** `data/featurized/{bioemu2,gibbs300,gibbs310}_angles_distances.{pkl,csv}`
 * **Reference COLVARs:** `data/colvar_af_combined.txt` (AF2 subsampling), `data/colvar_holo_combined.txt` (Holo PDBs)
 
-* **Interactive Jupyter Notebook (`msmneo` kernel):** [`ripk2_fes_and_msm.ipynb`](ripk2_fes_and_msm.ipynb)
+* **Interactive Jupyter / Google Colab Notebook:** [`ripk2_fes_and_msm.ipynb`](ripk2_fes_and_msm.ipynb) — works both locally (`msmneo` kernel) and directly in **Google Colab** (Cell 1 auto-installs `msmbuilder-neo[deeptime]` + `mdtraj` and clones the repo; for private access set `GITHUB_TOKEN` in Colab Secrets or enter a PAT when prompted).
 * **CLI Script (runs out of the box from the repo root):**
 
 ```bash
