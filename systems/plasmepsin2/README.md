@@ -132,6 +132,12 @@ Because the 320 MD trajectories come from adaptive sampling, raw unweighted fram
 | :---: | :---: | :---: | :---: | :---: |
 | ![MD MSM](figures/pie_md_msm.png) | ![AF2](figures/pie_af2_subsampling.png) | ![BioEmu-2](figures/pie_bioemu2.png) | ![Gibbs 300K](figures/pie_gibbs_300K.png) | ![Gibbs 310K](figures/pie_gibbs_310K.png) |
 
+**Supplementary Material — Unweighted MD (raw adaptive MD before MSM reweighting):**
+
+| Unweighted MD | MD MSM (Reweighted) |
+| :---: | :---: |
+| ![Unweighted MD](figures/pie_md_unweighted.png) | ![MD MSM](figures/pie_md_msm.png) |
+
 ### 5. Flap Opening Populations (`1.7 nm` Dashed-Line Cutoff; MSM-Weighted MD MSM)
 
 ![Plasmepsin-II Flap Pies Combined](figures/plm2_flap_pies_combined.png)

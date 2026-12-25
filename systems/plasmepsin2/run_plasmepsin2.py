@@ -570,11 +570,17 @@ def main() -> None:
     pop_table: dict[str, dict[str, float]] = {}
     md_s_pops = {f"S{s_num}": 0.0 for s_num in range(1, 7)}
     md_pops = {k: 0.0 for k in STATE_KEYS}
+    md_unw_s_pops = {f"S{s_num}": 0.0 for s_num in range(1, 7)}
+    md_unw_pops = {k: 0.0 for k in STATE_KEYS}
     for s_idx, group_name in state_map.items():
         p_pct = float(pcca.metastable_populations[s_idx]) * 100.0
         md_pops[group_name] += p_pct
         md_s_pops[f"S{raw_to_s[s_idx]}"] = p_pct
+        u_pct = float((pcca.frame_assignments == s_idx).mean()) * 100.0
+        md_unw_pops[group_name] += u_pct
+        md_unw_s_pops[f"S{raw_to_s[s_idx]}"] = u_pct
     pop_table["MD MSM"] = md_pops
+    pop_table["Unweighted MD"] = md_unw_pops
 
     display_names = {
         "af2": "AF2 Subsampling (n = 80)",
@@ -583,17 +589,30 @@ def main() -> None:
         "gibbs310": "Gibbs 310 K (n = 100)",
     }
 
-    summary_rows = [{
-        "Ensemble": "MD MSM",
-        "N": len(weights),
-        "Closed_S6": round(md_pops["Closed"], 2),
-        "Open_S5_S4": round(md_pops["Open"], 2),
-        "Other_S1_S3": round(md_pops["Other"], 2),
-        **{k: round(v, 3) for k, v in md_s_pops.items()},
-        "Flap_Open_ge_1.7nm_pct": round(float(weights[dist2_flat >= FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
-        "Flap_Closed_lt_1.7nm_pct": round(float(weights[dist2_flat < FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
-        "Tyr79_Flipped_abs_chi1_gt_2.0_pct": round(float(weights[np.abs(tyr_c1_flat) > 2.0].sum()) * 100.0, 2),
-    }]
+    summary_rows = [
+        {
+            "Ensemble": "MD MSM",
+            "N": len(weights),
+            "Closed_S6": round(md_pops["Closed"], 2),
+            "Open_S5_S4": round(md_pops["Open"], 2),
+            "Other_S1_S3": round(md_pops["Other"], 2),
+            **{k: round(v, 3) for k, v in md_s_pops.items()},
+            "Flap_Open_ge_1.7nm_pct": round(float(weights[dist2_flat >= FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
+            "Flap_Closed_lt_1.7nm_pct": round(float(weights[dist2_flat < FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
+            "Tyr79_Flipped_abs_chi1_gt_2.0_pct": round(float(weights[np.abs(tyr_c1_flat) > 2.0].sum()) * 100.0, 2),
+        },
+        {
+            "Ensemble": "Unweighted MD",
+            "N": len(weights),
+            "Closed_S6": round(md_unw_pops["Closed"], 2),
+            "Open_S5_S4": round(md_unw_pops["Open"], 2),
+            "Other_S1_S3": round(md_unw_pops["Other"], 2),
+            **{k: round(v, 3) for k, v in md_unw_s_pops.items()},
+            "Flap_Open_ge_1.7nm_pct": round(float((dist2_flat >= FLAP_OPEN_CUTOFF_NM).mean()) * 100.0, 2),
+            "Flap_Closed_lt_1.7nm_pct": round(float((dist2_flat < FLAP_OPEN_CUTOFF_NM).mean()) * 100.0, 2),
+            "Tyr79_Flipped_abs_chi1_gt_2.0_pct": round(float((np.abs(tyr_c1_flat) > 2.0).mean()) * 100.0, 2),
+        },
+    ]
 
     for key in ["af2", "bioemu2", "gibbs300", "gibbs310"]:
         ens = ensembles[key]
@@ -823,6 +842,17 @@ def main() -> None:
             text_colors=TEXT_COLORS,
             out_path=args.fig_dir / fname,
         )
+
+    # Supplementary standalone pie chart: Unweighted MD (raw adaptive MD before MSM reweighting)
+    plot_standalone_pie(
+        title="Unweighted MD",
+        probs={k: v / 100.0 for k, v in pop_table["Unweighted MD"].items()},
+        state_keys=STATE_KEYS,
+        state_labels=STATE_LABELS,
+        state_colors=STATE_COLORS,
+        text_colors=TEXT_COLORS,
+        out_path=args.fig_dir / "pie_md_unweighted.png",
+    )
 
     plot_standalone_legend(
         state_keys=STATE_KEYS,
