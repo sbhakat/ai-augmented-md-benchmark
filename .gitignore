@@ -12,6 +12,7 @@ __pycache__/
 *.dcd
 *.nc
 *.npz
+!systems/plasmepsin2/data/plm2_md_stride20.npz
 *.npy
 *.h5
 *.hdf5

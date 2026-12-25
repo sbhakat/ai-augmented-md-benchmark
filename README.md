@@ -24,7 +24,8 @@ Each system lives in its own folder under `systems/<system_name>/` containing it
 | :--- | :--- | :--- | :---: |
 | [**RIPK2**](systems/ripk2/README.md) | Ser/Thr Protein Kinase | DFG-Phe165 ($\chi_1, \chi_2$) flipping & Lys47–Glu66 salt-bridge coupling | **Completed** |
 | [**ABL Kinase**](systems/abl/README.md) | Tyr Protein Kinase | DFG-in / DFG-out / $\text{DFG}_{\text{Neo1,2}}$ transitions (`Phe401–Glu305` & `Lys290–Phe401`) | **Completed** |
-| BRAF (WT / V600E), BAX, T4L, GlyT1, Plasmepsin, TNF | Kinases, apoptosis regulators, transporters, proteases, cytokines | Multi-system conformational landscape benchmark | *Planned* |
+| [**Plasmepsin-II**](systems/plasmepsin2/README.md) | Aspartic Protease | Trp43 ($\chi_1, \chi_2$) cryptic pocket opening & Tyr79 ($\chi_1$) / `DIST2` flap dynamics | **Completed** |
+| BRAF (WT / V600E), BAX, T4L, GlyT1, TNF | Kinases, apoptosis regulators, transporters, cytokines | Multi-system conformational landscape benchmark | *Planned* |
 
 ---
 
