@@ -66,6 +66,22 @@ Machine-readable summary table: [`results/plasmepsin2_state_populations.csv`](re
 > 1. **Cryptic pocket (`Trp43` $\chi_1, \chi_2$):** Under the 6-state PCCA+ partition ($\mathcal{S}_6$ Closed, $\mathcal{S}_5 + \mathcal{S}_4$ Open, $\mathcal{S}_1$–$\mathcal{S}_3$ Other), **MD-MSM** captures **12.16%** Open cryptic-pocket states ($\mathcal{S}_5$: `12.09%`, $\mathcal{S}_4$: `0.07%`) and **AF2 subsampling** recovers **3.75%** (`3/80` in $\mathcal{S}_5$) plus **21.25%** Other (`11` in $\mathcal{S}_2$, `6` in $\mathcal{S}_3$). In contrast, **BioEmu-2 (0.0%)**, **Gibbs 300 K (0.0%)**, and **Gibbs 310 K (0.0%)** never sample the open cryptic pocket ($\mathcal{S}_5$ or $\mathcal{S}_4$).
 > 2. **Flap opening (`1.7 nm` cutoff):** BioEmu-2 (`0.97–1.45 nm`) and Gibbs 300 K (`1.06–1.63 nm`) remain 100% Flap Closed. Raising Gibbs temperature to **310 K** yields **3.0%** Flap Open (`DIST2` up to `1.93 nm`) and `4.0%` Tyr79 flipping, yet still fails to open the Trp43 cryptic pocket.
 
+### Note on MSM Weighting & Feature Selection
+
+All MD-MSM results in this folder — **all three 2D Free Energy Surfaces** (`Trp43` $\chi_1/\chi_2$, `Tyr79` $\chi_1$ vs. Flap Opening, `Trp43` $\chi_1$ vs. Flap Opening) and **both MD-MSM pie charts** (Cryptic Pocket and Flap Opening) — are reweighted by the stationary distribution ($\pi$) / trajectory weights of the **same single reversible MSM** built on `Trp43` $[\sin\chi_1, \cos\chi_1, \sin\chi_2, \cos\chi_2]$ (`k = 50`, `lag = 500` frames / `10 ns`), matching the reweighting protocol in the original `dist2-trp.ipynb` notebook (no separate flap-distance MSM was built).
+
+Because the 320 MD trajectories come from adaptive sampling, raw unweighted frame fractions strongly over-represent rare states (e.g., $\mathcal{S}_2$ is `40.50%` raw vs. `0.063%` MSM-weighted; Flap Open $\ge 1.7\text{ nm}$ is `3.16%` raw vs. `0.87%` MSM-weighted). Reweighting by the MSM stationary distribution $\pi$ recovers equilibrium Boltzmann weights in close agreement ($\Delta G \approx 0.16\ k_B T$) with the legacy PyEMMA Bayesian MSM (`k = 100`) in `dist2-trp.ipynb`:
+
+| State | Raw Unweighted MD | `msmneo` $\pi$ (`k = 50`) | `msmneo` $G / k_B T$ | Legacy PyEMMA $\pi$ (`k = 100`) | Legacy $G / k_B T$ |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **$\mathcal{S}_1$** (Other) | `0.014302` (1.43%) | **`0.000157`** (0.016%) | `8.759` | `0.000154` | `8.776` |
+| **$\mathcal{S}_2$** (Other) | `0.405047` (40.50%) | **`0.000629`** (0.063%) | `7.371` | `0.000597` | `7.424` |
+| **$\mathcal{S}_3$** (Other) | `0.018942` (1.89%) | **`0.000842`** (0.084%) | `7.079` | `0.000860` | `7.059` |
+| **$\mathcal{S}_4$** (Open, `4Z22`) | `0.006572` (0.66%) | **`0.000677`** (0.068%) | `7.298` | `0.000918` | `6.993` |
+| **$\mathcal{S}_5$** (Open, `2BJU`) | `0.072309` (7.23%) | **`0.120894`** (12.09%) | `2.113` | `0.102798` | `2.275` |
+| **$\mathcal{S}_6$** (Closed, `1LF4`) | `0.482828` (48.28%) | **`0.876801`** (87.68%) | `0.131` | `0.894672` | `0.111` |
+| **Flap Open ($\ge 1.7\text{ nm}$)** | `3.16%` | **`0.87%`** | — | — | — |
+
 ---
 
 ## Figures
