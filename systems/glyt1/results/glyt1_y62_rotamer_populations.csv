@@ -1,0 +1,7 @@
+Ensemble,n_samples,trans_pct,gauche_minus_pct,gauche_plus_pct
+MD MSM,340034,58.73,35.65,5.62
+Unweighted MD,340034,62.86,31.36,5.78
+rMSA-AF2 (n = 50),50,100.0,0.0,0.0
+BioEmu-2 (n = 200),200,72.5,5.5,22.0
+Gibbs 300 K (n = 100),100,100.0,0.0,0.0
+Gibbs 310 K (n = 100),100,100.0,0.0,0.0

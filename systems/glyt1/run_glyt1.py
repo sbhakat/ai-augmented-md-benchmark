@@ -84,6 +84,10 @@ YLIM = (0.80, 1.80)
 XLABEL = "R71 – D474 (TM1 ↔ TM10) (nm)"
 YLABEL = "Y62 – W322 (TM1 ↔ TM6) (nm)"
 
+Y62_LIM = (-np.pi, np.pi)
+Y62_XLABEL = r"Y62 $\chi_1$ (radian)"
+Y62_YLABEL = r"Y62 $\chi_2$ (radian)"
+
 # Candidate mmCIF filenames in data/ (supports both .cif and .cif.gz)
 CIF_CANDIDATES = {
     "bioemu2": [
@@ -295,6 +299,26 @@ def compute_state_populations(
     return {k: v / total for k, v in raw.items()}
 
 
+def compute_y62_rotamer_populations(
+    chi1: np.ndarray,
+    weights: np.ndarray | None = None,
+) -> dict[str, float]:
+    """Compute canonical Y62 chi1 rotamer populations (trans, gauche-, gauche+)."""
+    if weights is None:
+        w = np.ones(len(chi1), dtype=np.float64) / len(chi1)
+    else:
+        w = np.asarray(weights, dtype=np.float64)
+        w = w / w.sum()
+    masks = {
+        "trans":   np.abs(chi1) > 2.0,
+        "gauche-": (chi1 >= -2.0) & (chi1 < 0.0),
+        "gauche+": (chi1 >= 0.0) & (chi1 <= 2.0),
+    }
+    raw = {k: float(w[m].sum()) for k, m in masks.items()}
+    total = sum(raw.values())
+    return {k: v / total for k, v in raw.items()}
+
+
 def plot_single_fes(
     xc: np.ndarray,
     yc: np.ndarray,
@@ -303,6 +327,13 @@ def plot_single_fes(
     y: np.ndarray,
     style: dict,
     out_path: Path,
+    *,
+    xlabel: str = XLABEL,
+    ylabel: str = YLABEL,
+    xlim: tuple[float, float] = XLIM,
+    ylim: tuple[float, float] = YLIM,
+    vlines: tuple[float, ...] = (D1_CUTOFF_NM,),
+    hlines: tuple[float, ...] = (D6_CUTOFF_NM,),
     dpi: int = 400,
 ) -> Path:
     """Clean standalone single-ensemble FES projection (no header, no inset box)."""
@@ -310,14 +341,16 @@ def plot_single_fes(
     fig, ax = plt.subplots(figsize=(9.2, 8.0))
     cf = plot_fes_background(ax, xc, yc, fes, alpha=0.52)
 
-    ax.axvline(D1_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
-    ax.axhline(D6_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
+    for xv in vlines:
+        ax.axvline(xv, color="black", linestyle="--", linewidth=2.0, zorder=3)
+    for yv in hlines:
+        ax.axhline(yv, color="black", linestyle="--", linewidth=2.0, zorder=3)
     ax.scatter(x, y, **style)
 
-    ax.set_xlabel(XLABEL, fontsize=23)
-    ax.set_ylabel(YLABEL, fontsize=23)
-    ax.set_xlim(*XLIM)
-    ax.set_ylim(*YLIM)
+    ax.set_xlabel(xlabel, fontsize=23)
+    ax.set_ylabel(ylabel, fontsize=23)
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
     ax.set_aspect("equal")
     ax.tick_params(axis="both", labelsize=18)
 
@@ -353,6 +386,13 @@ def plot_fes_panels(
     fes: np.ndarray,
     panel_specs: list[dict],
     out_path: Path,
+    *,
+    xlabel: str = XLABEL,
+    ylabel: str = YLABEL,
+    xlim: tuple[float, float] = XLIM,
+    ylim: tuple[float, float] = YLIM,
+    vlines: tuple[float, ...] = (D1_CUTOFF_NM,),
+    hlines: tuple[float, ...] = (D6_CUTOFF_NM,),
     dpi: int = 400,
 ) -> Path:
     """Side-by-side FES comparison grid (1x3 for 3 ensembles; 2x2 for 4 ensembles)."""
@@ -371,20 +411,22 @@ def plot_fes_panels(
 
     for idx, (ax, spec) in enumerate(zip(axes_flat, panel_specs)):
         cf_ref = plot_fes_background(ax, xc, yc, fes, alpha=0.50)
-        ax.axvline(D1_CUTOFF_NM, color="black", linestyle="--", linewidth=1.8, zorder=3)
-        ax.axhline(D6_CUTOFF_NM, color="black", linestyle="--", linewidth=1.8, zorder=3)
+        for xv in vlines:
+            ax.axvline(xv, color="black", linestyle="--", linewidth=1.8, zorder=3)
+        for yv in hlines:
+            ax.axhline(yv, color="black", linestyle="--", linewidth=1.8, zorder=3)
         ax.scatter(spec["x"], spec["y"], **spec["style"])
         ax.set_title(spec["title"], fontsize=17.0, fontweight="bold", pad=10)
-        ax.set_xlim(*XLIM)
-        ax.set_ylim(*YLIM)
+        ax.set_xlim(*xlim)
+        ax.set_ylim(*ylim)
         ax.set_aspect("equal")
         ax.tick_params(axis="both", labelsize=14.5)
         row = idx // ncols
         col = idx % ncols
         if row == nrows - 1:
-            ax.set_xlabel(XLABEL, fontsize=17.5)
+            ax.set_xlabel(xlabel, fontsize=17.5)
         if col == 0:
-            ax.set_ylabel(YLABEL, fontsize=17.5)
+            ax.set_ylabel(ylabel, fontsize=17.5)
 
     if nrows == 1:
         fig.subplots_adjust(left=0.06, right=0.89, top=0.88, bottom=0.14, wspace=0.08)
@@ -411,6 +453,13 @@ def plot_combined_fes(
     fes: np.ndarray,
     series: list[tuple[np.ndarray, np.ndarray, dict]],
     out_path: Path,
+    *,
+    xlabel: str = XLABEL,
+    ylabel: str = YLABEL,
+    xlim: tuple[float, float] = XLIM,
+    ylim: tuple[float, float] = YLIM,
+    vlines: tuple[float, ...] = (D1_CUTOFF_NM,),
+    hlines: tuple[float, ...] = (D6_CUTOFF_NM,),
     dpi: int = 400,
 ) -> Path:
     """Clean combined FES overlay with balanced 2-column legend above (no header/inset)."""
@@ -418,15 +467,17 @@ def plot_combined_fes(
     fig, ax = plt.subplots(figsize=(10.2, 8.4))
     cf = plot_fes_background(ax, xc, yc, fes, alpha=0.50)
 
-    ax.axvline(D1_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
-    ax.axhline(D6_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
+    for xv in vlines:
+        ax.axvline(xv, color="black", linestyle="--", linewidth=2.0, zorder=3)
+    for yv in hlines:
+        ax.axhline(yv, color="black", linestyle="--", linewidth=2.0, zorder=3)
     for x, y, style in series:
         ax.scatter(x, y, **style)
 
-    ax.set_xlabel(XLABEL, fontsize=24)
-    ax.set_ylabel(YLABEL, fontsize=24)
-    ax.set_xlim(*XLIM)
-    ax.set_ylim(*YLIM)
+    ax.set_xlabel(xlabel, fontsize=24)
+    ax.set_ylabel(ylabel, fontsize=24)
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
     ax.set_aspect("equal")
     ax.tick_params(axis="both", labelsize=19)
 
@@ -793,6 +844,94 @@ def main() -> None:
     ]
     plot_pie_summary(summary_pies, args.fig_dir / "pie_summary.png")
 
+    # 7. Y62 flipping (chi1 vs chi2) MSM-reweighted FES & rotamer populations
+    y62_pickles = [
+        args.data_dir / "y62_chi_occluded.pkl",
+        args.data_dir / "y62_chi_inward.pkl",
+        args.data_dir / "y62_chi_outward.pkl",
+    ]
+    df_y62 = None
+    if all(p.exists() for p in y62_pickles):
+        print("7. Computing MSM-reweighted Y62 flipping (chi1 vs chi2) FES and rotamer summary...")
+        y62_trajs = []
+        for p in y62_pickles:
+            with open(p, "rb") as f:
+                y62_trajs.extend(pickle.load(f))
+        y62_comb = np.concatenate([np.asarray(t, dtype=np.float64) for t in y62_trajs], axis=0)
+        if len(y62_comb) != len(weights):
+            raise ValueError(f"Y62 MD frame count ({len(y62_comb)}) != MSM weights ({len(weights)})")
+
+        y62_c1_md, y62_c2_md = y62_comb[:, 0], y62_comb[:, 1]
+        xc_y, yc_y, fes_y = compute_fes_2d(y62_c1_md, y62_c2_md, weights=weights, nbins=100)
+
+        y62_combined_series = [
+            (ensembles[k]["y62_chi1"], ensembles[k]["y62_chi2"], styles[k])
+            for k in ensemble_order
+        ]
+        plot_combined_fes(
+            xc_y, yc_y, fes_y,
+            series=y62_combined_series,
+            out_path=args.fig_dir / "glyt1_y62_fes_combined.png",
+            xlabel=Y62_XLABEL,
+            ylabel=Y62_YLABEL,
+            xlim=Y62_LIM,
+            ylim=Y62_LIM,
+            vlines=(),
+            hlines=(),
+        )
+
+        y62_panel_specs = [
+            {
+                "x": ensembles[k]["y62_chi1"],
+                "y": ensembles[k]["y62_chi2"],
+                "style": {mk: mv for mk, mv in styles[k].items() if mk != "label"},
+                "title": f"{tag}  {display_names[k]}",
+            }
+            for tag, k in zip(panel_tags, ensemble_order)
+        ]
+        plot_fes_panels(
+            xc_y, yc_y, fes_y,
+            y62_panel_specs,
+            args.fig_dir / "glyt1_y62_fes_panels.png",
+            xlabel=Y62_XLABEL,
+            ylabel=Y62_YLABEL,
+            xlim=Y62_LIM,
+            ylim=Y62_LIM,
+            vlines=(),
+            hlines=(),
+        )
+
+        for k in ensemble_order:
+            plot_single_fes(
+                xc_y, yc_y, fes_y,
+                ensembles[k]["y62_chi1"], ensembles[k]["y62_chi2"],
+                styles[k],
+                args.fig_dir / f"glyt1_y62_fes_{k}.png",
+                xlabel=Y62_XLABEL,
+                ylabel=Y62_YLABEL,
+                xlim=Y62_LIM,
+                ylim=Y62_LIM,
+                vlines=(),
+                hlines=(),
+            )
+
+        y62_rows = []
+        for name, c1_arr, w_arr in [
+            ("MD MSM", y62_c1_md, weights),
+            ("Unweighted MD", y62_c1_md, None),
+            *[(display_names[k], ensembles[k]["y62_chi1"], None) for k in ensemble_order],
+        ]:
+            rp = compute_y62_rotamer_populations(c1_arr, weights=w_arr)
+            y62_rows.append({
+                "Ensemble": name,
+                "n_samples": len(c1_arr),
+                "trans_pct": round(rp["trans"] * 100.0, 2),
+                "gauche_minus_pct": round(rp["gauche-"] * 100.0, 2),
+                "gauche_plus_pct": round(rp["gauche+"] * 100.0, 2),
+            })
+        df_y62 = pd.DataFrame(y62_rows)
+        df_y62.to_csv(args.results_dir / "glyt1_y62_rotamer_populations.csv", index=False)
+
     # Optional mirror to working folder
     if args.mirror_fig_dir is not None:
         args.mirror_fig_dir.mkdir(parents=True, exist_ok=True)
@@ -802,6 +941,9 @@ def main() -> None:
 
     print("\n=== GlyT1 Distance-MSM State Populations (%) ===")
     print(df_pop.to_string(index=False))
+    if df_y62 is not None:
+        print("\n=== GlyT1 Y62 chi1 Rotamer Populations (%) ===")
+        print(df_y62.to_string(index=False))
     print("\n=== GlyT1 Lag-Time Convergence (k=200) ===")
     print(df_lag.to_string(index=False))
     print("\n=== GlyT1 Ensemble Gate Statistics ===")
