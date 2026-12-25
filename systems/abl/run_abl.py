@@ -68,6 +68,7 @@ ENSEMBLE_CIFS = {
 }
 
 CORE_THRESHOLD = 0.80  # Core-set PCCA+ threshold: max_k chi_k >= 0.80; < 0.80 -> Transition
+SALT_BRIDGE_CUTOFF_NM = 0.45  # Lys290 (NZ) -- Glu305 (CD) salt bridge cutoff (nm)
 
 STATE_KEYS = ["DFG_In", "DFG_Out", "DFG_Neo1", "DFG_Neo2", "Transition"]
 
@@ -367,6 +368,192 @@ def plot_pcca_state_map_generative(
     return out_path
 
 
+def plot_per_dfg_state_phe_lys_fes(
+    raw_phe_chi1: np.ndarray,
+    dist_lys_glu: np.ndarray,
+    frame_core: np.ndarray,
+    weights: np.ndarray,
+    id_to_name: dict[int, str],
+    ens_points: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]],
+    fig_dir: Path,
+    dpi: int = 400,
+) -> tuple[Path, list[Path]]:
+    """Plot conditional Phe401 chi1 vs Lys290-Glu305 FES for each of the 4 core DFG states.
+
+    Generates both a combined 2x2 figure and 4 separate standalone figures, projecting
+    only the AF2, BioEmu-2, Gibbs 300 K, and Gibbs 310 K structures assigned to each DFG state.
+    """
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import MultipleLocator
+    from msmneo_bench.plotting import plot_fes_background
+
+    configure_mpl(dpi=dpi)
+    dfg_states = ["DFG_In", "DFG_Out", "DFG_Neo1", "DFG_Neo2"]
+    state_titles = {
+        "DFG_In":   r"$\mathrm{DFG}_{\mathrm{In}}$",
+        "DFG_Out":  r"$\mathrm{DFG}_{\mathrm{Out}}$",
+        "DFG_Neo1": r"$\mathrm{DFG}_{\mathrm{Neo1}}$",
+        "DFG_Neo2": r"$\mathrm{DFG}_{\mathrm{Neo2}}$",
+    }
+    name_to_id = {v: k for k, v in id_to_name.items()}
+
+    overlay_styles = [
+        ("bioemu2",  dict(color="#E6194B", marker="D", s=46, edgecolor="black", linewidth=0.55, alpha=0.86, label="BioEmu-2 (n=200)", zorder=6)),
+        ("gibbs300", dict(color="#FFB000", marker="s", s=44, edgecolor="black", linewidth=0.55, alpha=0.86, label="Gibbs 300 K (n=100)", zorder=7)),
+        ("gibbs310", dict(color="#00E5FF", marker="v", s=50, edgecolor="black", linewidth=0.55, alpha=0.86, label="Gibbs 310 K (n=100)", zorder=7)),
+        ("af2",      dict(color="#111111", marker="o", s=54, edgecolor="white", linewidth=0.65, alpha=0.92, label="AF2 subsampling (n=80)", zorder=8)),
+    ]
+
+    # Precompute conditional FES grids & stats per DFG state
+    state_grids = {}
+    vmax_global = 0.0
+    for st in dfg_states:
+        sid = name_to_id[st]
+        mask = frame_core == sid
+        w_s = weights[mask]
+        w_s = w_s / w_s.sum()
+        xc, yc, fes = compute_fes_2d(raw_phe_chi1[mask], dist_lys_glu[mask], weights=w_s, nbins=80)
+        sb_md = float(w_s[dist_lys_glu[mask] < SALT_BRIDGE_CUTOFF_NM].sum() * 100.0)
+        vmax_global = max(vmax_global, float(np.nanmax(fes)))
+        state_grids[st] = (xc, yc, fes, sb_md)
+
+    def _build_note(st: str, sb_md: float) -> str:
+        lines = [f"MD SB (<0.45 nm): {sb_md:.1f}%"]
+        short = {"bioemu2": "BioEmu-2", "gibbs300": "Gibbs 300K", "gibbs310": "Gibbs 310K", "af2": "AF2"}
+        for key, _ in overlay_styles:
+            c1_e, lg_e, st_e = ens_points[key]
+            m = st_e == st
+            n_m = int(m.sum())
+            if n_m > 0:
+                sb_e = float((lg_e[m] < SALT_BRIDGE_CUTOFF_NM).mean() * 100.0)
+                lines.append(f"{short[key]}: n={n_m} (SB {sb_e:.0f}%)")
+            else:
+                lines.append(f"{short[key]}: n=0")
+        return "\n".join(lines)
+
+    # 1. Combined 2x2 Grid
+    fig, axes = plt.subplots(2, 2, figsize=(14.0, 11.4), sharex=True, sharey=True)
+    panel_tags = ["A", "B", "C", "D"]
+    levels = np.linspace(0.0, vmax_global, 100)
+    cf = None
+
+    for idx, (ax, st) in enumerate(zip(axes.flat, dfg_states)):
+        xc, yc, fes, sb_md = state_grids[st]
+        cf = ax.contourf(xc, yc, fes, levels=levels, cmap="nipy_spectral", alpha=0.52)
+
+        for key, style in overlay_styles:
+            c1_e, lg_e, st_e = ens_points[key]
+            m = st_e == st
+            if np.any(m):
+                ax.scatter(c1_e[m], lg_e[m], **style)
+
+        ax.axhline(y=SALT_BRIDGE_CUTOFF_NM, color="black", linestyle="--", linewidth=1.8, zorder=3)
+        ax.axvline(x=0.0, color="black", linestyle="--", linewidth=1.8, zorder=3)
+        ax.set_xlim(-np.pi, np.pi)
+        ax.set_ylim(0.2, 2.2)
+        ax.set_title(f"({panel_tags[idx]})  {state_titles[st]}", fontsize=18.5, fontweight="bold", pad=10)
+        ax.tick_params(axis="both", labelsize=15.5)
+
+        ax.text(
+            0.97, 0.97, _build_note(st, sb_md),
+            transform=ax.transAxes, ha="right", va="top", fontsize=10.5,
+            bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#BBBBBB", alpha=0.93),
+            zorder=10,
+        )
+
+    axes[1, 0].set_xlabel(r"Phe401 $\chi_1$ (radian)", fontsize=20)
+    axes[1, 1].set_xlabel(r"Phe401 $\chi_1$ (radian)", fontsize=20)
+    axes[0, 0].set_ylabel("Distance Lys290--Glu305 (nm)", fontsize=20)
+    axes[1, 0].set_ylabel("Distance Lys290--Glu305 (nm)", fontsize=20)
+
+    # Shared legend cleanly above all 4 panels
+    legend_handles = [
+        Line2D([0], [0], marker=st["marker"], color="w", label=st["label"],
+               markerfacecolor=st["color"], markeredgecolor=st["edgecolor"],
+               markeredgewidth=0.9, markersize=9.5)
+        for _, st in overlay_styles
+    ]
+    fig.legend(
+        handles=legend_handles,
+        loc="upper center",
+        bbox_to_anchor=(0.47, 0.975),
+        ncol=4,
+        fontsize=12.5,
+        frameon=True,
+        facecolor="white",
+        edgecolor="#CCCCCC",
+        framealpha=0.95,
+    )
+
+    fig.subplots_adjust(top=0.88, right=0.88, wspace=0.08, hspace=0.19)
+    cbar_ax = fig.add_axes([0.90, 0.12, 0.024, 0.75])
+    cbar = fig.colorbar(cf, cax=cbar_ax)
+    cbar.set_label("free energy / kT", fontsize=18, labelpad=10)
+    cbar.locator = MultipleLocator(2)
+    cbar.update_ticks()
+    cbar.ax.tick_params(labelsize=14)
+
+    p_grid = fig_dir / "fes_abl_per_dfg_state_phe_chi1_lys_glu.png"
+    fig.savefig(p_grid, dpi=dpi, bbox_inches="tight")
+    plt.close(fig)
+
+    # 2. Separate standalone figures (one per DFG state)
+    standalone_paths = []
+    for st in dfg_states:
+        xc, yc, fes, sb_md = state_grids[st]
+        fig, ax = plt.subplots(figsize=(10.5, 8.2))
+        cf_s = plot_fes_background(ax, xc, yc, fes, alpha=0.52)
+
+        for key, style in overlay_styles:
+            c1_e, lg_e, st_e = ens_points[key]
+            m = st_e == st
+            if np.any(m):
+                ax.scatter(c1_e[m], lg_e[m], **style)
+
+        ax.axhline(y=SALT_BRIDGE_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
+        ax.axvline(x=0.0, color="black", linestyle="--", linewidth=2.0, zorder=3)
+        ax.set_xlim(-np.pi, np.pi)
+        ax.set_ylim(0.2, 2.2)
+        ax.set_xlabel(r"Phe401 $\chi_1$ (radian)", fontsize=25)
+        ax.set_ylabel("Distance Lys290--Glu305 (nm)", fontsize=25)
+        ax.set_title(f"ABL Kinase — {state_titles[st]} (Core-Set PCCA+, $\\chi \\geq 0.80$)", fontsize=19, fontweight="bold", pad=68)
+        ax.tick_params(axis="both", labelsize=21)
+
+        ax.text(
+            0.97, 0.97, _build_note(st, sb_md),
+            transform=ax.transAxes, ha="right", va="top", fontsize=12.5,
+            bbox=dict(boxstyle="round,pad=0.38", facecolor="white", edgecolor="#BBBBBB", alpha=0.94),
+            zorder=10,
+        )
+
+        leg = ax.legend(
+            handles=legend_handles,
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.015),
+            ncol=2,
+            fontsize=12.5,
+            frameon=True,
+            facecolor="white",
+            edgecolor="#CCCCCC",
+            framealpha=0.95,
+        )
+        leg.set_zorder(10)
+
+        cbar = fig.colorbar(cf_s, ax=ax, pad=0.03, fraction=0.046)
+        cbar.set_label("free energy / kT", fontsize=20, labelpad=10)
+        cbar.locator = MultipleLocator(2)
+        cbar.update_ticks()
+        cbar.ax.tick_params(labelsize=16)
+
+        fig.tight_layout()
+        p_s = fig_dir / f"fes_abl_{st.lower()}_phe_chi1_lys_glu.png"
+        fig.savefig(p_s, dpi=dpi, bbox_inches="tight")
+        plt.close(fig)
+        standalone_paths.append(p_s)
+
+    return p_grid, standalone_paths
+
+
 def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> None:
     fig_dir = out_dir / "figures"
     res_dir = out_dir / "results"
@@ -399,11 +586,15 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
     ref_dir = data_dir / "references"
     refs = {
         "af2":      load_pkl_concat(ref_dir / "af2_dfg.pkl"),
+        "af2_phe":  load_pkl_concat(ref_dir / "af2_phe.pkl"),
+        "af2_lys":  load_pkl_concat(ref_dir / "af2_lys.pkl"),
         "nmr_6xr6": load_pkl_concat(ref_dir / "nmr_6xr6_dfg.pkl"),
         "nmr_6xr7": load_pkl_concat(ref_dir / "nmr_6xr7_dfg.pkl"),
         "nmr_6xrg": load_pkl_concat(ref_dir / "nmr_6xrg_dfg.pkl"),
         "imatinib": load_pkl_concat(ref_dir / "imatinib_2hyy_dfg.pkl"),
     }
+    raw_phe_md = load_pkl_concat(data_dir / "raw_features_phe.pkl")
+    dist_lys_md = load_pkl_concat(data_dir / "distance-lys.pkl")
     gen = load_or_featurize_generative(data_dir, recompute=recompute_cif)
     bio_dfg = gen["bioemu2"]["dist_dfg_2d"]
     g300_dfg = gen["gibbs300"]["dist_dfg_2d"]
@@ -654,6 +845,36 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
         legend_note=r"$D_1$: Phe401-CZ–Glu305-CA   |   $D_2$: Lys290-CA–Phe401-CZ",
         out_path=fig_dir / "dfg_states_pie_combined.png",
     )
+
+    # (6) Per-DFG-state Phe401 chi1 vs Lys290-Glu305 (salt bridge) conditional FES + CSV summary
+    ens_points = {
+        "af2":      (refs["af2_phe"][:, 0], refs["af2_lys"][:, 0], np.array([full_map[int(s)] for s in af2_ids])),
+        "bioemu2":  (gen["bioemu2"]["phe401_chi1_rad"], gen["bioemu2"]["dist_lys290_nz_glu305_cd_nm"], np.array([full_map[int(s)] for s in bio_ids])),
+        "gibbs300": (gen["gibbs300"]["phe401_chi1_rad"], gen["gibbs300"]["dist_lys290_nz_glu305_cd_nm"], np.array([full_map[int(s)] for s in g300_ids])),
+        "gibbs310": (gen["gibbs310"]["phe401_chi1_rad"], gen["gibbs310"]["dist_lys290_nz_glu305_cd_nm"], np.array([full_map[int(s)] for s in g310_ids])),
+    }
+    plot_per_dfg_state_phe_lys_fes(
+        raw_phe_md[:, 0], dist_lys_md[:, 0], frame_core, msm_dfg.weights, id_to_name, ens_points, fig_dir
+    )
+
+    sb_rows = []
+    name_to_id_full = {v: k for k, v in full_map.items()}
+    for st in STATE_KEYS:
+        sid = name_to_id_full[st]
+        m_md = frame_core == sid
+        w_s = msm_dfg.weights[m_md] / msm_dfg.weights[m_md].sum()
+        row = {
+            "dfg_state": st,
+            "md_frames": int(m_md.sum()),
+            "md_salt_bridge_formed_pct": round(float(w_s[dist_lys_md[m_md, 0] < SALT_BRIDGE_CUTOFF_NM].sum() * 100.0), 2),
+        }
+        for key in ["af2", "bioemu2", "gibbs300", "gibbs310"]:
+            _, lg_e, st_e = ens_points[key]
+            m_e = st_e == st
+            row[f"{key}_n"] = int(m_e.sum())
+            row[f"{key}_sb_formed_pct"] = round(float((lg_e[m_e] < SALT_BRIDGE_CUTOFF_NM).mean() * 100.0), 2) if m_e.any() else np.nan
+        sb_rows.append(row)
+    pd.DataFrame(sb_rows).to_csv(res_dir / "abl_per_dfg_state_saltbridge.csv", index=False)
 
     print(f"Exported ABL results to {res_dir} and figures to {fig_dir}")
 

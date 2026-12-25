@@ -53,6 +53,7 @@ python systems/abl/run_abl.py
 
 Machine-readable outputs:
 * [`results/abl_dfg_state_populations.csv`](results/abl_dfg_state_populations.csv)
+* [`results/abl_per_dfg_state_saltbridge.csv`](results/abl_per_dfg_state_saltbridge.csv)
 * [`results/abl_ensemble_cvs.csv`](results/abl_ensemble_cvs.csv)
 
 | Ensemble | $n$ | $\text{DFG}_{\text{In}}$ | $\text{DFG}_{\text{Out}}$ | $\text{DFG}_{\text{Neo1}}$ | $\text{DFG}_{\text{Neo2}}$ | Transition ($\max\chi < 0.80$) |
@@ -102,3 +103,22 @@ Machine-readable outputs:
 | Gibbs 300 K (n = 100) | Gibbs 310 K (n = 100) |
 | :---: | :---: |
 | ![Gibbs 300 K](figures/pie_dfg_gibbs_300K.png) | ![Gibbs 310 K](figures/pie_dfg_gibbs_310K.png) |
+
+### 4. Per-DFG-State Phe401 $\chi_1$ vs. Lys290–Glu305 Salt-Bridge FES Projections
+
+| Core DFG State | MD MSM Salt Bridge ($<0.45\text{ nm}$) | AF2 ($n$, SB %) | BioEmu-2 ($n$, SB %) | Gibbs 300 K ($n$, SB %) | Gibbs 310 K ($n$, SB %) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **$\text{DFG}_{\text{In}}$** | **97.0%** | 40 (`97.5%`) | 186 (`95.2%`) | 92 (`66.3%`) | 94 (`57.4%`) |
+| **$\text{DFG}_{\text{Out}}$** | **76.2%** | 0 (`—`) | 4 (`0.0%`) | 0 (`—`) | 0 (`—`) |
+| **$\text{DFG}_{\text{Neo1}}$** | **89.2%** | 1 (`100.0%`) | 0 (`—`) | 0 (`—`) | 0 (`—`) |
+| **$\text{DFG}_{\text{Neo2}}$** | **3.7%** (`96.3%` broken) | 0 (`—`) | 0 (`—`) | 0 (`—`) | 0 (`—`) |
+
+![Per-DFG-State Phe401 chi1 vs Lys290-Glu305 FES Grid](figures/fes_abl_per_dfg_state_phe_chi1_lys_glu.png)
+
+| $\text{DFG}_{\text{In}}$ | $\text{DFG}_{\text{Out}}$ |
+| :---: | :---: |
+| ![DFG_In](figures/fes_abl_dfg_in_phe_chi1_lys_glu.png) | ![DFG_Out](figures/fes_abl_dfg_out_phe_chi1_lys_glu.png) |
+
+| $\text{DFG}_{\text{Neo1}}$ | $\text{DFG}_{\text{Neo2}}$ |
+| :---: | :---: |
+| ![DFG_Neo1](figures/fes_abl_dfg_neo1_phe_chi1_lys_glu.png) | ![DFG_Neo2](figures/fes_abl_dfg_neo2_phe_chi1_lys_glu.png) |

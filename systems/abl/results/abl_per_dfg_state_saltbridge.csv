@@ -1,0 +1,6 @@
+dfg_state,md_frames,md_salt_bridge_formed_pct,af2_n,af2_sb_formed_pct,bioemu2_n,bioemu2_sb_formed_pct,gibbs300_n,gibbs300_sb_formed_pct,gibbs310_n,gibbs310_sb_formed_pct
+DFG_In,425838,96.95,40,97.5,186,95.16,92,66.3,94,57.45
+DFG_Out,220181,76.17,0,,4,0.0,0,,0,
+DFG_Neo1,30418,89.24,1,100.0,0,,0,,0,
+DFG_Neo2,19171,3.66,0,,0,,0,,0,
+Transition,104472,55.71,39,92.31,10,40.0,8,50.0,6,0.0
