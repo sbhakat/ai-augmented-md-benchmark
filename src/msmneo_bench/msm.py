@@ -20,6 +20,19 @@ class MSMResult:
     dtrajs: list[np.ndarray]
     weights: np.ndarray
     stationary_distribution: np.ndarray
+    clustering_model: object = None
+    msm_model: object = None
+
+
+@dataclass
+class PCCAResult:
+    """Container for PCCA+ coarse-grained metastable states and assignments."""
+
+    n_metastable: int
+    microstate_assignments: np.ndarray
+    frame_assignments: np.ndarray
+    metastable_populations: np.ndarray
+    memberships: np.ndarray
 
 
 def build_reversible_msm(
@@ -78,7 +91,38 @@ def build_reversible_msm(
         dtrajs=dtrajs,
         weights=weights,
         stationary_distribution=np.asarray(msm.stationary_distribution, dtype=np.float64),
+        clustering_model=clustering,
+        msm_model=msm,
     )
+
+
+def compute_pcca(msm_res: MSMResult, n_metastable: int) -> PCCAResult:
+    """Coarse-grain a fitted reversible MSM into ``n_metastable`` PCCA+ states."""
+    pcca = msm_res.msm_model.pcca(n_metastable)
+    micro_assign = np.asarray(pcca.assignments, dtype=np.int64)
+    dtrajs_cat = np.concatenate(msm_res.dtrajs)
+    frame_assign = micro_assign[dtrajs_cat]
+    pops = np.array(
+        [float(msm_res.weights[frame_assign == s].sum()) for s in range(n_metastable)],
+        dtype=np.float64,
+    )
+    return PCCAResult(
+        n_metastable=n_metastable,
+        microstate_assignments=micro_assign,
+        frame_assignments=frame_assign,
+        metastable_populations=pops,
+        memberships=np.asarray(pcca.memberships, dtype=np.float64),
+    )
+
+
+def assign_points_to_pcca(
+    points: np.ndarray,
+    msm_res: MSMResult,
+    pcca_res: PCCAResult,
+) -> np.ndarray:
+    """Assign external feature points to PCCA+ macrostates via nearest K-means microstate."""
+    micro = msm_res.clustering_model.transform(np.asarray(points, dtype=np.float64))
+    return pcca_res.microstate_assignments[micro]
 
 
 def compute_fes_2d(

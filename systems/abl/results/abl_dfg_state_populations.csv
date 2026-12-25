@@ -1,0 +1,6 @@
+ensemble,n_samples,DFG_In_pct,DFG_Out_pct,DFG_Neo1_pct,DFG_Neo2_pct
+MD MSM,800080,57.61,31.44,5.25,5.71
+AF2 Subsampling,80,51.25,42.5,6.25,0.0
+BioEmu-2,200,95.5,4.5,0.0,0.0
+Gibbs 300 K,100,97.0,3.0,0.0,0.0
+Gibbs 310 K,100,99.0,1.0,0.0,0.0

@@ -162,7 +162,15 @@ def plot_fes_panels(
         ax.tick_params(axis="both", labelsize=16)
 
         if p.get("show_legend"):
-            ax.legend(loc="upper right", fontsize=11.5, frameon=True, facecolor="white", framealpha=0.92)
+            ax.legend(
+                loc="upper right",
+                fontsize=9.8,
+                labelspacing=0.32,
+                borderpad=0.4,
+                frameon=True,
+                facecolor="white",
+                framealpha=0.92,
+            )
         if p.get("annotation"):
             ax.text(
                 0.96, 0.96, p["annotation"],
