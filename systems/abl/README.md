@@ -106,12 +106,12 @@ Machine-readable outputs:
 
 ### 4. Per-DFG-State Phe401 $\chi_1$ vs. Lys290–Glu305 Salt-Bridge FES Projections
 
-| Core DFG State | MD MSM Salt Bridge ($<0.45\text{ nm}$) | AF2 ($n$, SB %) | BioEmu-2 ($n$, SB %) | Gibbs 300 K ($n$, SB %) | Gibbs 310 K ($n$, SB %) |
+| Core DFG State | MD MSM ($\text{LG}_L / \text{LG}_U$) | AF2 ($n$, $\text{LG}_L / \text{LG}_U$) | BioEmu-2 ($n$, $\text{LG}_L / \text{LG}_U$) | Gibbs 300 K ($n$, $\text{LG}_L / \text{LG}_U$) | Gibbs 310 K ($n$, $\text{LG}_L / \text{LG}_U$) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **$\text{DFG}_{\text{In}}$** | **97.0%** | 40 (`97.5%`) | 186 (`95.2%`) | 92 (`66.3%`) | 94 (`57.4%`) |
-| **$\text{DFG}_{\text{Out}}$** | **76.2%** | 0 (`—`) | 4 (`0.0%`) | 0 (`—`) | 0 (`—`) |
-| **$\text{DFG}_{\text{Neo1}}$** | **89.2%** | 1 (`100.0%`) | 0 (`—`) | 0 (`—`) | 0 (`—`) |
-| **$\text{DFG}_{\text{Neo2}}$** | **3.7%** (`96.3%` broken) | 0 (`—`) | 0 (`—`) | 0 (`—`) | 0 (`—`) |
+| **$\text{DFG}_{\text{In}}$** | **97.0% / 3.0%** | 40 (`98% / 2%`) | 186 (`95% / 5%`) | 92 (`66% / 34%`) | 94 (`57% / 43%`) |
+| **$\text{DFG}_{\text{Out}}$** | **76.2% / 23.8%** | 0 (`—`) | 4 (`0% / 100%`) | 0 (`—`) | 0 (`—`) |
+| **$\text{DFG}_{\text{Neo1}}$** | **89.2% / 10.8%** | 1 (`100% / 0%`) | 0 (`—`) | 0 (`—`) | 0 (`—`) |
+| **$\text{DFG}_{\text{Neo2}}$** | **3.7% / 96.3%** | 0 (`—`) | 0 (`—`) | 0 (`—`) | 0 (`—`) |
 
 ![Per-DFG-State Phe401 chi1 vs Lys290-Glu305 FES Grid](figures/fes_abl_per_dfg_state_phe_chi1_lys_glu.png)
 

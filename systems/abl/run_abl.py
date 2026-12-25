@@ -418,15 +418,20 @@ def plot_per_dfg_state_phe_lys_fes(
         state_grids[st] = (xc, yc, fes, sb_md)
 
     def _build_note(st: str, sb_md: float) -> str:
-        lines = [f"MD SB (<0.45 nm): {sb_md:.1f}%"]
+        lgu_md = 100.0 - sb_md
+        lines = [
+            r"$\mathrm{LG}_L$ / $\mathrm{LG}_U$ (%)",
+            f"MD: {sb_md:.1f}% / {lgu_md:.1f}%",
+        ]
         short = {"bioemu2": "BioEmu-2", "gibbs300": "Gibbs 300K", "gibbs310": "Gibbs 310K", "af2": "AF2"}
         for key, _ in overlay_styles:
             c1_e, lg_e, st_e = ens_points[key]
             m = st_e == st
             n_m = int(m.sum())
             if n_m > 0:
-                sb_e = float((lg_e[m] < SALT_BRIDGE_CUTOFF_NM).mean() * 100.0)
-                lines.append(f"{short[key]}: n={n_m} (SB {sb_e:.0f}%)")
+                lgl_e = float((lg_e[m] < SALT_BRIDGE_CUTOFF_NM).mean() * 100.0)
+                lgu_e = 100.0 - lgl_e
+                lines.append(f"{short[key]} (n={n_m}): {lgl_e:.0f}% / {lgu_e:.0f}%")
             else:
                 lines.append(f"{short[key]}: n=0")
         return "\n".join(lines)
