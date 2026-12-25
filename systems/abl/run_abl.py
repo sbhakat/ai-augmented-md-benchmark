@@ -297,6 +297,76 @@ def plot_pcca_state_map(
     return out_path
 
 
+def plot_pcca_state_map_generative(
+    dist_dfg: np.ndarray,
+    frame_assign: np.ndarray,
+    id_to_name: dict[int, str],
+    bio_dfg: np.ndarray,
+    g300_dfg: np.ndarray,
+    g310_dfg: np.ndarray,
+    imatinib_dfg: np.ndarray,
+    out_path: Path,
+    core_threshold: float = CORE_THRESHOLD,
+    dpi: int = 400,
+) -> Path:
+    """Plot the Core-Set PCCA+ DFG partition with BioEmu-2 & Gibbs overlaid (no NMR clutter)."""
+    configure_mpl(dpi=dpi)
+    fig, ax = plt.subplots(figsize=(10.2, 8.2))
+
+    full_map = {**id_to_name, -1: "Transition"}
+    name_to_ord = {name: i for i, name in enumerate(STATE_KEYS)}
+    ord_assign = np.array([name_to_ord[full_map[int(s)]] for s in frame_assign], dtype=np.int64)
+
+    rng = np.random.default_rng(42)
+    idx = rng.choice(len(dist_dfg), size=min(120000, len(dist_dfg)), replace=False)
+    cmap = ListedColormap([STATE_COLORS[k] for k in STATE_KEYS])
+    ax.scatter(
+        dist_dfg[idx, 0], dist_dfg[idx, 1],
+        c=ord_assign[idx], cmap=cmap, vmin=-0.5, vmax=len(STATE_KEYS) - 0.5,
+        s=4, alpha=0.28, rasterized=True,
+    )
+
+    # Crisp generative overlays (no NMR ensembles) + single Imatinib DFG-out star landmark
+    ax.scatter(bio_dfg[:, 0], bio_dfg[:, 1], color="#E6194B", marker="D", s=44, edgecolor="black", linewidth=0.6, alpha=0.88, label="BioEmu-2 (n = 200)", zorder=6)
+    ax.scatter(g300_dfg[:, 0], g300_dfg[:, 1], color="#FFB000", marker="s", s=44, edgecolor="black", linewidth=0.6, alpha=0.88, label="Gibbs 300 K (n = 100)", zorder=7)
+    ax.scatter(g310_dfg[:, 0], g310_dfg[:, 1], color="#00E5FF", marker="v", s=50, edgecolor="black", linewidth=0.6, alpha=0.88, label="Gibbs 310 K (n = 100)", zorder=7)
+    ax.scatter(imatinib_dfg[:, 0], imatinib_dfg[:, 1], **SCATTER_STYLES["imatinib"])
+
+    state_handles = [
+        Patch(
+            facecolor=STATE_COLORS[k], edgecolor="black", linewidth=0.6, alpha=0.85,
+            label=(f"{STATE_LABELS[k]} ($\\chi \\geq {core_threshold:.2f}$)" if k != "Transition" else f"Transition ($\\max\\,\\chi < {core_threshold:.2f}$)"),
+        )
+        for k in STATE_KEYS
+    ]
+    gen_handles, _ = ax.get_legend_handles_labels()
+    leg = ax.legend(
+        handles=state_handles + gen_handles,
+        loc="upper right",
+        fontsize=11.0,
+        frameon=True,
+        facecolor="white",
+        edgecolor="#CCCCCC",
+        framealpha=0.95,
+        ncol=1,
+    )
+    leg.set_zorder(10)
+
+    ax.set_xlabel("Phe401-CZ--Glu305-CA (nm)", fontsize=24)
+    ax.set_ylabel("Lys290-CA--Phe401-CZ (nm)", fontsize=24)
+    ax.set_title(f"ABL Kinase — BioEmu-2 & Gibbs on Core-Set PCCA+ ($\\chi \\geq {core_threshold:.2f}$)", fontsize=17.0, fontweight="bold", pad=12)
+    ax.set_xlim(0.2, 2.2)
+    ax.set_ylim(0.2, 2.2)
+    ax.set_aspect("equal")
+    ax.tick_params(axis="both", labelsize=20)
+    fig.tight_layout()
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
 def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> None:
     fig_dir = out_dir / "figures"
     res_dir = out_dir / "results"
@@ -524,8 +594,14 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
             legend_above=False,
         )
 
-    # (4) Core-Set PCCA+ partition map
+    # (4) Core-Set PCCA+ partition maps (original NMR/Imatinib + crisp BioEmu-2/Gibbs overlay)
     plot_pcca_state_map(dist_dfg, frame_core, id_to_name, refs, fig_dir / "pcca_abl_dfg_state_map.png", core_threshold=CORE_THRESHOLD)
+    plot_pcca_state_map_generative(
+        dist_dfg, frame_core, id_to_name,
+        bio_dfg, g300_dfg, g310_dfg, refs["imatinib"],
+        fig_dir / "pcca_abl_dfg_state_map_generative.png",
+        core_threshold=CORE_THRESHOLD,
+    )
 
     # (5) Independent & Combined 2x3 DFG State Pie Charts + Explicit Legend
     state_desc_full = {

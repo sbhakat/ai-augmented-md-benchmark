@@ -85,7 +85,9 @@ Machine-readable outputs:
 | :---: | :---: |
 | ![Gibbs 300 K](figures/fes_abl_dfg_gibbs_300K.png) | ![Gibbs 310 K](figures/fes_abl_dfg_gibbs_310K.png) |
 
-![4-State PCCA+ Partition Map](figures/pcca_abl_dfg_state_map.png)
+| Core-Set PCCA+ Partition (NMR & Imatinib) | Core-Set PCCA+ Partition (BioEmu-2 & Gibbs) |
+| :---: | :---: |
+| ![4-State PCCA+ Partition Map](figures/pcca_abl_dfg_state_map.png) | ![BioEmu-2 & Gibbs on Core-Set PCCA+](figures/pcca_abl_dfg_state_map_generative.png) |
 
 ### 3. Relative DFG State Populations (Combined & Independent Pie Charts)
 
