@@ -25,14 +25,15 @@ All MD topologies (`prot-masses.pdb`) and generative mmCIF ensembles (`277` resi
 
 ## Methods (`msmneo` / MSMBuilder Neo Pipeline)
 
-1. **Distance MSM (`msmdfg`) & 4-State PCCA+:**
+1. **Distance MSM (`msmdfg`) & Core-Set PCCA+ ($\chi \ge 0.80$):**
    * 80 MD trajectories × ~10,001 frames = **800,080 frames** featurized by $(D_1, D_2)$ in `data/distance-dfg.pkl`.
    * K-means++ clustering (`k = 100`, `max_iter = 75`, `fixed_seed = 1`) and reversible Maximum-Likelihood MSM at `lag = 1000` (100/100 active states).
-   * 4-state PCCA+ coarse-graining yields the four metastable DFG states:
-     * **$\text{DFG}_{\text{In}}$:** centroid $(D_1 = 0.84,\; D_2 = 1.32\text{ nm})$ — matches 100% of NMR `6XR6`
-     * **$\text{DFG}_{\text{Out}}$:** centroid $(D_1 = 1.33,\; D_2 = 1.05\text{ nm})$ — matches 100% of NMR `6XRG` & Imatinib `2HYY`
+   * **Core-Set PCCA+ ($\max_k \chi_k \ge 0.80$):** Microstates are assigned to one of the four metastable cores only when their PCCA+ membership probability reaches $\ge 0.80$; mixed saddle/barrier microstates ($\max_k \chi_k < 0.80$) are classified as **`Transition`**, eliminating crisp `argmax` Voronoi boundary artifacts:
+     * **$\text{DFG}_{\text{In}}$:** centroid $(D_1 = 0.84,\; D_2 = 1.32\text{ nm})$ — 100% of NMR `6XR6`
+     * **$\text{DFG}_{\text{Out}}$:** centroid $(D_1 = 1.33,\; D_2 = 1.05\text{ nm})$ — 100% of Imatinib `2HYY` & 70% of NMR `6XRG`
      * **$\text{DFG}_{\text{Neo1}}$:** centroid $(D_1 = 0.95,\; D_2 = 0.53\text{ nm})$ — lower intermediate basin
      * **$\text{DFG}_{\text{Neo2}}$:** centroid $(D_1 = 1.83,\; D_2 = 0.99\text{ nm})$ — extended right-wing DFG-out basin
+     * **Transition:** barrier / saddle ridge ($\max_k \chi_k < 0.80$) — includes 65% of NMR `6XR7` ($I_1$ intermediate)
 2. **Free Energy Surface:** Properly reweighted by `msmdfg` stationary trajectory weights (`100 × 100` bins, $F = -\ln P$ in $k_B T$ units).
 
 ### Reproducing the Analysis (Zero-Config After Clone)
@@ -54,15 +55,15 @@ Machine-readable outputs:
 * [`results/abl_dfg_state_populations.csv`](results/abl_dfg_state_populations.csv)
 * [`results/abl_ensemble_cvs.csv`](results/abl_ensemble_cvs.csv)
 
-| Ensemble | $n$ | $\text{DFG}_{\text{In}}$ | $\text{DFG}_{\text{Out}}$ | $\text{DFG}_{\text{Neo1}}$ | $\text{DFG}_{\text{Neo2}}$ |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **MD MSM** | 800,080 frames (`msmdfg`-weighted) | **57.61%** | **31.44%** | **5.25%** | **5.71%** |
-| **AF2 Subsampling** | 80 | **51.25%** | **42.50%** | **6.25%** | 0.00% |
-| **BioEmu-2** | 200 | **95.50%** | **4.50%** | 0.00% | 0.00% |
-| **Gibbs 300 K** | 100 | **97.00%** | **3.00%** | 0.00% | 0.00% |
-| **Gibbs 310 K** | 100 | **99.00%** | **1.00%** | 0.00% | 0.00% |
+| Ensemble | $n$ | $\text{DFG}_{\text{In}}$ | $\text{DFG}_{\text{Out}}$ | $\text{DFG}_{\text{Neo1}}$ | $\text{DFG}_{\text{Neo2}}$ | Transition ($\max\chi < 0.80$) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MD MSM** | 800,080 frames (`msmdfg`-weighted) | **57.08%** | **24.20%** | **2.63%** | **5.71%** | **10.37%** |
+| **AF2 Subsampling** | 80 | **50.00%** | **0.00%** | **1.25%** | 0.00% | **48.75%** |
+| **BioEmu-2** | 200 | **93.00%** | **2.00%** | 0.00% | 0.00% | **5.00%** |
+| **Gibbs 300 K** | 100 | **92.00%** | **0.00%** | 0.00% | 0.00% | **8.00%** |
+| **Gibbs 310 K** | 100 | **94.00%** | **0.00%** | 0.00% | 0.00% | **6.00%** |
 
-> **Key observation:** Neither **BioEmu-2** ($\max D_1 = 1.31\text{ nm}, \min D_2 = 1.08\text{ nm}$) nor **Gibbs** (300 K: $\max D_1 = 1.09\text{ nm}$; 310 K: $\max D_1 = 1.10\text{ nm}$) samples the deep **DFG-out** basin occupied by NMR `6XRG` ($D_1 = 1.41\text{–}1.58\text{ nm}, D_2 = 0.86\text{–}0.96\text{ nm}$) and Imatinib `2HYY` ($1.40, 1.09\text{ nm}$), nor $\text{DFG}_{\text{Neo1}} / \text{DFG}_{\text{Neo2}}$. The small `1–4.5%` PCCA+ `DFG_Out` counts reflect only boundary-shoulder structures near $D_1 \approx 1.06\text{–}1.31\text{ nm}$ on the edge of the `DFG_In` basin.
+> **Key observation:** Using Core-Set PCCA+ ($\chi \ge 0.80$) eliminates crisp-boundary artifacts: **Gibbs 300 K**, **Gibbs 310 K**, and **AF2 subsampling** all show **0.0% $\text{DFG}_{\text{Out}}$**, while **BioEmu-2** reaches only **2.0%** (4 models on the upper rim at $D_1 = 1.15\text{–}1.31\text{ nm}$, still short of the deep NMR `6XRG` / Imatinib `2HYY` core). None of the generative models sample $\text{DFG}_{\text{Neo1}}$ or $\text{DFG}_{\text{Neo2}}$.
 
 ---
 

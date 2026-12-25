@@ -31,6 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from msmneo_bench import (  # noqa: E402
+    apply_core_threshold,
     assign_points_to_pcca,
     build_reversible_msm,
     compute_fes_2d,
@@ -66,28 +67,33 @@ ENSEMBLE_CIFS = {
     "gibbs310": "abl-t310-n100-gibbs.cif",
 }
 
-STATE_KEYS = ["DFG_In", "DFG_Out", "DFG_Neo1", "DFG_Neo2"]
+CORE_THRESHOLD = 0.80  # Core-set PCCA+ threshold: max_k chi_k >= 0.80; < 0.80 -> Transition
+
+STATE_KEYS = ["DFG_In", "DFG_Out", "DFG_Neo1", "DFG_Neo2", "Transition"]
 
 STATE_LABELS = {
-    "DFG_In":   r"$\mathrm{DFG}_{\mathrm{In}}$",
-    "DFG_Out":  r"$\mathrm{DFG}_{\mathrm{Out}}$",
-    "DFG_Neo1": r"$\mathrm{DFG}_{\mathrm{Neo1}}$",
-    "DFG_Neo2": r"$\mathrm{DFG}_{\mathrm{Neo2}}$",
+    "DFG_In":     r"$\mathrm{DFG}_{\mathrm{In}}$",
+    "DFG_Out":    r"$\mathrm{DFG}_{\mathrm{Out}}$",
+    "DFG_Neo1":   r"$\mathrm{DFG}_{\mathrm{Neo1}}$",
+    "DFG_Neo2":   r"$\mathrm{DFG}_{\mathrm{Neo2}}$",
+    "Transition": "Transition",
 }
 
-# Fixed colorblind-safe Okabe-Ito palette mapped consistently by DFG state
+# Fixed colorblind-safe Okabe-Ito palette + neutral grey for Transition/Barrier ridge
 STATE_COLORS = {
-    "DFG_In":   "#0173B2",  # rich blue (matches 6XR6 active)
-    "DFG_Out":  "#D55E00",  # vermilion (DFG-out / 6XRG / Imatinib)
-    "DFG_Neo1": "#029E73",  # bluish green (lower basin)
-    "DFG_Neo2": "#CC78BC",  # soft magenta (extended right wing)
+    "DFG_In":     "#0173B2",  # rich blue (matches 6XR6 active)
+    "DFG_Out":    "#D55E00",  # vermilion (DFG-out / 6XRG / Imatinib)
+    "DFG_Neo1":   "#029E73",  # bluish green (lower basin)
+    "DFG_Neo2":   "#CC78BC",  # soft magenta (extended right wing)
+    "Transition": "#BDBDBD",  # neutral grey (transition / saddle ridge, max chi < 0.80)
 }
 
 TEXT_COLORS = {
-    "DFG_In":   "white",
-    "DFG_Out":  "white",
-    "DFG_Neo1": "white",
-    "DFG_Neo2": "#111111",
+    "DFG_In":     "white",
+    "DFG_Out":    "white",
+    "DFG_Neo1":   "white",
+    "DFG_Neo2":   "#111111",
+    "Transition": "#111111",
 }
 
 SCATTER_STYLES = {
@@ -217,8 +223,9 @@ def load_or_featurize_generative(data_dir: Path, recompute: bool = False) -> dic
 
 
 def state_probs_from_ids(state_ids: np.ndarray, id_to_name: dict[int, str], weights: np.ndarray | None = None) -> dict[str, float]:
+    full_map = {**id_to_name, -1: "Transition"}
     probs = {k: 0.0 for k in STATE_KEYS}
-    for sid, name in id_to_name.items():
+    for sid, name in full_map.items():
         mask = state_ids == sid
         probs[name] = float(np.mean(mask)) if weights is None else float(np.sum(weights[mask]))
     return probs
@@ -230,38 +237,43 @@ def plot_pcca_state_map(
     id_to_name: dict[int, str],
     refs: dict[str, np.ndarray],
     out_path: Path,
+    core_threshold: float = CORE_THRESHOLD,
     dpi: int = 400,
 ) -> Path:
-    """Plot the 4-state PCCA+ partition of the ABL DFG landscape with experimental landmarks."""
+    """Plot the Core-Set PCCA+ partition (chi >= core_threshold + Transition) with landmarks."""
     configure_mpl(dpi=dpi)
     fig, ax = plt.subplots(figsize=(10.2, 8.2))
 
-    # Map integer state IDs to canonical order 0..3 matching STATE_KEYS
+    full_map = {**id_to_name, -1: "Transition"}
     name_to_ord = {name: i for i, name in enumerate(STATE_KEYS)}
-    ord_assign = np.array([name_to_ord[id_to_name[int(s)]] for s in frame_assign], dtype=np.int64)
+    ord_assign = np.array([name_to_ord[full_map[int(s)]] for s in frame_assign], dtype=np.int64)
 
-    # Subsample smoothly for crisp scatter background of PCCA partition
     rng = np.random.default_rng(42)
     idx = rng.choice(len(dist_dfg), size=min(120000, len(dist_dfg)), replace=False)
     cmap = ListedColormap([STATE_COLORS[k] for k in STATE_KEYS])
-    ax.scatter(dist_dfg[idx, 0], dist_dfg[idx, 1], c=ord_assign[idx], cmap=cmap, vmin=-0.5, vmax=3.5, s=4, alpha=0.30, rasterized=True)
+    ax.scatter(
+        dist_dfg[idx, 0], dist_dfg[idx, 1],
+        c=ord_assign[idx], cmap=cmap, vmin=-0.5, vmax=len(STATE_KEYS) - 0.5,
+        s=4, alpha=0.35, rasterized=True,
+    )
 
-    # Overlay experimental landmarks
     ax.scatter(refs["nmr_6xr6"][:, 0], refs["nmr_6xr6"][:, 1], **SCATTER_STYLES["nmr_6xr6"])
     ax.scatter(refs["nmr_6xr7"][:, 0], refs["nmr_6xr7"][:, 1], **SCATTER_STYLES["nmr_6xr7"])
     ax.scatter(refs["nmr_6xrg"][:, 0], refs["nmr_6xrg"][:, 1], **SCATTER_STYLES["nmr_6xrg"])
     ax.scatter(refs["imatinib"][:, 0], refs["imatinib"][:, 1], **SCATTER_STYLES["imatinib"])
 
-    # State legend patches + experimental markers
     state_handles = [
-        Patch(facecolor=STATE_COLORS[k], edgecolor="black", linewidth=0.6, alpha=0.85, label=STATE_LABELS[k])
+        Patch(
+            facecolor=STATE_COLORS[k], edgecolor="black", linewidth=0.6, alpha=0.88,
+            label=(f"{STATE_LABELS[k]} ($\\chi \\geq {core_threshold:.2f}$)" if k != "Transition" else f"Transition ($\\max\\,\\chi < {core_threshold:.2f}$)"),
+        )
         for k in STATE_KEYS
     ]
     exp_handles, _ = ax.get_legend_handles_labels()
     leg = ax.legend(
         handles=state_handles + exp_handles,
         loc="upper right",
-        fontsize=12.5,
+        fontsize=11.0,
         frameon=True,
         facecolor="white",
         edgecolor="#CCCCCC",
@@ -272,7 +284,7 @@ def plot_pcca_state_map(
 
     ax.set_xlabel("Phe401-CZ--Glu305-CA (nm)", fontsize=24)
     ax.set_ylabel("Lys290-CA--Phe401-CZ (nm)", fontsize=24)
-    ax.set_title("ABL Kinase — 4-State PCCA+ DFG Partition (msmdfg, lag = 1000)", fontsize=18, fontweight="bold", pad=12)
+    ax.set_title(f"ABL Kinase — Core-Set PCCA+ DFG Partition ($\\chi \\geq {core_threshold:.2f}$, msmdfg)", fontsize=17.5, fontweight="bold", pad=12)
     ax.set_xlim(0.2, 2.2)
     ax.set_ylim(0.2, 2.2)
     ax.set_aspect("equal")
@@ -297,16 +309,21 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
     dist_dfg = np.concatenate(dist_dfg_list).astype(np.float64)
     print(f"      MD frames: {dist_dfg.shape[0]:,} ({len(dist_dfg_list)} trajectories)")
 
-    print("[2/4] Building distance MSM (msmdfg: k=100, max_iter=75, lag=1000) & 4-state PCCA+...")
+    print(f"[2/4] Building distance MSM (msmdfg: k=100, max_iter=75, lag=1000) & Core-Set PCCA+ (chi >= {CORE_THRESHOLD:.2f})...")
     n_jobs = min(4, os.cpu_count() or 2)
     msm_dfg = build_reversible_msm(dist_dfg_list, n_clusters=100, max_iter=75, lagtime=1000, fixed_seed=1, n_jobs=n_jobs)
     pcca_dfg = compute_pcca(msm_dfg, n_metastable=4)
     id_to_name, centroids = label_pcca_dfg_states(dist_dfg, pcca_dfg.frame_assignments, msm_dfg.weights)
+    micro_core = apply_core_threshold(pcca_dfg, CORE_THRESHOLD)
+    frame_core = micro_core[np.concatenate(msm_dfg.dtrajs)]
     print(f"      Active states: {msm_dfg.n_active_states}/100")
-    md_probs = state_probs_from_ids(pcca_dfg.frame_assignments, id_to_name, weights=msm_dfg.weights)
+    md_probs = state_probs_from_ids(frame_core, id_to_name, weights=msm_dfg.weights)
     for k in STATE_KEYS:
-        cx, cy = centroids[k]
-        print(f"      {k:10s}: {md_probs[k]*100:5.2f}%  | centroid (D1={cx:.2f} nm, D2={cy:.2f} nm)")
+        if k in centroids:
+            cx, cy = centroids[k]
+            print(f"      {k:10s}: {md_probs[k]*100:5.2f}%  | core centroid (D1={cx:.2f} nm, D2={cy:.2f} nm)")
+        else:
+            print(f"      {k:10s}: {md_probs[k]*100:5.2f}%  | barrier/ridge (max chi < {CORE_THRESHOLD:.2f})")
 
     print("[3/4] Loading NMR/Imatinib/AF2 references and BioEmu-2/Gibbs features...")
     ref_dir = data_dir / "references"
@@ -322,11 +339,11 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
     g300_dfg = gen["gibbs300"]["dist_dfg_2d"]
     g310_dfg = gen["gibbs310"]["dist_dfg_2d"]
 
-    # Assign external ensembles to the 4 PCCA+ DFG states
-    af2_ids = assign_points_to_pcca(refs["af2"], msm_dfg, pcca_dfg)
-    bio_ids = assign_points_to_pcca(bio_dfg, msm_dfg, pcca_dfg)
-    g300_ids = assign_points_to_pcca(g300_dfg, msm_dfg, pcca_dfg)
-    g310_ids = assign_points_to_pcca(g310_dfg, msm_dfg, pcca_dfg)
+    # Assign external ensembles via Core-Set PCCA+ (chi >= 0.80 -> core state; < 0.80 -> Transition)
+    af2_ids = assign_points_to_pcca(refs["af2"], msm_dfg, pcca_dfg, core_threshold=CORE_THRESHOLD)
+    bio_ids = assign_points_to_pcca(bio_dfg, msm_dfg, pcca_dfg, core_threshold=CORE_THRESHOLD)
+    g300_ids = assign_points_to_pcca(g300_dfg, msm_dfg, pcca_dfg, core_threshold=CORE_THRESHOLD)
+    g310_ids = assign_points_to_pcca(g310_dfg, msm_dfg, pcca_dfg, core_threshold=CORE_THRESHOLD)
 
     af2_probs = state_probs_from_ids(af2_ids, id_to_name)
     bio_probs = state_probs_from_ids(bio_ids, id_to_name)
@@ -348,6 +365,7 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
         pop_rows.append(row)
     pd.DataFrame(pop_rows).to_csv(res_dir / "abl_dfg_state_populations.csv", index=False)
 
+    full_map = {**id_to_name, -1: "Transition"}
     cv_frames = []
     for ens_name, pts, sids in [
         ("AF2_subsampling", refs["af2"], af2_ids),
@@ -355,12 +373,15 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
         ("Gibbs_300K", g300_dfg, g300_ids),
         ("Gibbs_310K", g310_dfg, g310_ids),
     ]:
+        micro = msm_dfg.clustering_model.transform(pts)
+        max_chi = pcca_dfg.memberships[micro].max(axis=1)
         cv_frames.append(pd.DataFrame({
             "ensemble": ens_name,
             "model_index": np.arange(len(pts)),
             "phe401_cz_glu305_ca_nm": np.round(pts[:, 0], 6),
             "lys290_ca_phe401_cz_nm": np.round(pts[:, 1], 6),
-            "pcca_dfg_state": [id_to_name[int(s)] for s in sids],
+            "pcca_max_membership": np.round(max_chi, 4),
+            "pcca_core_dfg_state": [full_map[int(s)] for s in sids],
         }))
     pd.concat(cv_frames, ignore_index=True).to_csv(res_dir / "abl_ensemble_cvs.csv", index=False)
 
@@ -372,7 +393,8 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
             f"$\\mathrm{{DFG}}_{{\\mathrm{{In}}}}$: {probs['DFG_In']*100:.1f}%\n"
             f"$\\mathrm{{DFG}}_{{\\mathrm{{Out}}}}$: {probs['DFG_Out']*100:.1f}%\n"
             f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo1}}}}$: {probs['DFG_Neo1']*100:.1f}%\n"
-            f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo2}}}}$: {probs['DFG_Neo2']*100:.1f}%"
+            f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo2}}}}$: {probs['DFG_Neo2']*100:.1f}%\n"
+            f"Transition: {probs['Transition']*100:.1f}%"
         )
 
     # (1) Combined FES overlay (all ensembles + experimental references)
@@ -502,21 +524,23 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
             legend_above=False,
         )
 
-    # (4) PCCA+ 4-state map
-    plot_pcca_state_map(dist_dfg, pcca_dfg.frame_assignments, id_to_name, refs, fig_dir / "pcca_abl_dfg_state_map.png")
+    # (4) Core-Set PCCA+ partition map
+    plot_pcca_state_map(dist_dfg, frame_core, id_to_name, refs, fig_dir / "pcca_abl_dfg_state_map.png", core_threshold=CORE_THRESHOLD)
 
     # (5) Independent & Combined 2x3 DFG State Pie Charts + Explicit Legend
     state_desc_full = {
-        "DFG_In":   f"$\\mathrm{{DFG}}_{{\\mathrm{{In}}}}$:  Active basin (centroid $D_1={centroids['DFG_In'][0]:.2f}$, $D_2={centroids['DFG_In'][1]:.2f}$ nm; NMR 6XR6)",
-        "DFG_Out":  f"$\\mathrm{{DFG}}_{{\\mathrm{{Out}}}}$:  Inactive basin (centroid $D_1={centroids['DFG_Out'][0]:.2f}$, $D_2={centroids['DFG_Out'][1]:.2f}$ nm; NMR 6XRG & 2HYY)",
-        "DFG_Neo1": f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo1}}}}$:  Lower intermediate basin (centroid $D_1={centroids['DFG_Neo1'][0]:.2f}$, $D_2={centroids['DFG_Neo1'][1]:.2f}$ nm)",
-        "DFG_Neo2": f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo2}}}}$:  Extended DFG-out basin (centroid $D_1={centroids['DFG_Neo2'][0]:.2f}$, $D_2={centroids['DFG_Neo2'][1]:.2f}$ nm)",
+        "DFG_In":     f"$\\mathrm{{DFG}}_{{\\mathrm{{In}}}}$ ($\\chi \\geq {CORE_THRESHOLD:.2f}$): Active core ($D_1={centroids['DFG_In'][0]:.2f}$, $D_2={centroids['DFG_In'][1]:.2f}$ nm; NMR 6XR6)",
+        "DFG_Out":    f"$\\mathrm{{DFG}}_{{\\mathrm{{Out}}}}$ ($\\chi \\geq {CORE_THRESHOLD:.2f}$): Inactive core ($D_1={centroids['DFG_Out'][0]:.2f}$, $D_2={centroids['DFG_Out'][1]:.2f}$ nm; 6XRG & 2HYY)",
+        "DFG_Neo1":   f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo1}}}}$ ($\\chi \\geq {CORE_THRESHOLD:.2f}$): Lower basin ($D_1={centroids['DFG_Neo1'][0]:.2f}$, $D_2={centroids['DFG_Neo1'][1]:.2f}$ nm)",
+        "DFG_Neo2":   f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo2}}}}$ ($\\chi \\geq {CORE_THRESHOLD:.2f}$): Extended DFG-out ($D_1={centroids['DFG_Neo2'][0]:.2f}$, $D_2={centroids['DFG_Neo2'][1]:.2f}$ nm)",
+        "Transition": f"Transition ($\\max\\,\\chi < {CORE_THRESHOLD:.2f}$): Saddle / barrier ridge between core basins",
     }
     state_desc_compact = {
-        "DFG_In":   f"$\\mathrm{{DFG}}_{{\\mathrm{{In}}}}$ ($D_1={centroids['DFG_In'][0]:.2f}$, $D_2={centroids['DFG_In'][1]:.2f}$ nm; 6XR6)",
-        "DFG_Out":  f"$\\mathrm{{DFG}}_{{\\mathrm{{Out}}}}$ ($D_1={centroids['DFG_Out'][0]:.2f}$, $D_2={centroids['DFG_Out'][1]:.2f}$ nm; 6XRG/2HYY)",
-        "DFG_Neo1": f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo1}}}}$ ($D_1={centroids['DFG_Neo1'][0]:.2f}$, $D_2={centroids['DFG_Neo1'][1]:.2f}$ nm)",
-        "DFG_Neo2": f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo2}}}}$ ($D_1={centroids['DFG_Neo2'][0]:.2f}$, $D_2={centroids['DFG_Neo2'][1]:.2f}$ nm)",
+        "DFG_In":     f"$\\mathrm{{DFG}}_{{\\mathrm{{In}}}}$ ($\\chi \\geq 0.80$; $D_1={centroids['DFG_In'][0]:.2f}$, $D_2={centroids['DFG_In'][1]:.2f}$ nm)",
+        "DFG_Out":    f"$\\mathrm{{DFG}}_{{\\mathrm{{Out}}}}$ ($\\chi \\geq 0.80$; $D_1={centroids['DFG_Out'][0]:.2f}$, $D_2={centroids['DFG_Out'][1]:.2f}$ nm)",
+        "DFG_Neo1":   f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo1}}}}$ ($\\chi \\geq 0.80$; $D_1={centroids['DFG_Neo1'][0]:.2f}$, $D_2={centroids['DFG_Neo1'][1]:.2f}$ nm)",
+        "DFG_Neo2":   f"$\\mathrm{{DFG}}_{{\\mathrm{{Neo2}}}}$ ($\\chi \\geq 0.80$; $D_1={centroids['DFG_Neo2'][0]:.2f}$, $D_2={centroids['DFG_Neo2'][1]:.2f}$ nm)",
+        "Transition": r"Transition ($\max\,\chi < 0.80$; barrier ridge)",
     }
 
     for fn, title, probs in [
@@ -532,7 +556,7 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
         STATE_KEYS,
         state_desc_full,
         STATE_COLORS,
-        title=r"ABL Kinase 4-State PCCA+ DFG Classification   [$D_1$: Phe401-CZ–Glu305-CA;  $D_2$: Lys290-CA–Phe401-CZ]",
+        title=r"ABL Kinase Core-Set PCCA+ DFG Classification ($\chi \geq 0.80$)   [$D_1$: Phe401-CZ–Glu305-CA;  $D_2$: Lys290-CA–Phe401-CZ]",
         out_path=fig_dir / "pie_dfg_legend.png",
     )
 
@@ -549,8 +573,8 @@ def run_pipeline(data_dir: Path, out_dir: Path, recompute_cif: bool = False) -> 
         state_desc_compact=state_desc_compact,
         state_colors=STATE_COLORS,
         text_colors=TEXT_COLORS,
-        suptitle="ABL Kinase DFG Conformational State Populations (4-State PCCA+ on msmdfg)",
-        legend_title="PCCA+ DFG State Classification",
+        suptitle=r"ABL Kinase DFG Conformational State Populations (Core-Set PCCA+, $\chi \geq 0.80$)",
+        legend_title="Core-Set PCCA+ DFG States",
         legend_note=r"$D_1$: Phe401-CZ–Glu305-CA   |   $D_2$: Lys290-CA–Phe401-CZ",
         out_path=fig_dir / "dfg_states_pie_combined.png",
     )

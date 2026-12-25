@@ -119,10 +119,27 @@ def assign_points_to_pcca(
     points: np.ndarray,
     msm_res: MSMResult,
     pcca_res: PCCAResult,
+    core_threshold: float | None = None,
 ) -> np.ndarray:
-    """Assign external feature points to PCCA+ macrostates via nearest K-means microstate."""
+    """Assign external feature points to PCCA+ macrostates via nearest K-means microstate.
+
+    If ``core_threshold`` is provided (e.g., ``0.80``), microstates with
+    ``max_k chi_k < core_threshold`` are assigned ``-1`` (transition / barrier).
+    """
     micro = msm_res.clustering_model.transform(np.asarray(points, dtype=np.float64))
-    return pcca_res.microstate_assignments[micro]
+    assign = pcca_res.microstate_assignments[micro].copy()
+    if core_threshold is not None:
+        max_mem = pcca_res.memberships[micro].max(axis=1)
+        assign[max_mem < core_threshold] = -1
+    return assign
+
+
+def apply_core_threshold(pcca_res: PCCAResult, core_threshold: float) -> np.ndarray:
+    """Apply a core-set membership threshold to MD frame assignments (-1 = transition)."""
+    micro_max = pcca_res.memberships.max(axis=1)
+    micro_core = pcca_res.microstate_assignments.copy()
+    micro_core[micro_max < core_threshold] = -1
+    return micro_core
 
 
 def compute_fes_2d(
