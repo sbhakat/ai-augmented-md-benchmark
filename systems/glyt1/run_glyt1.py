@@ -58,6 +58,7 @@ from msmneo_bench import (  # noqa: E402
     compute_fes_2d,
     plot_fes_background,
     plot_fes_overlay,
+    plot_multipanel_pie,
     plot_standalone_legend,
     plot_standalone_pie,
 )
@@ -96,6 +97,8 @@ CIF_CANDIDATES = {
         "human-glycine-transporter-t300-n100-gibbs.cif.gz",
     ],
     "gibbs310": [
+        "human-glycine-transporter-n100-t310-gibbs.cif",
+        "human-glycine-transporter-n100-t310-gibbs.cif.gz",
         "human-glycin-transporter-t310-n100-gibbs.cif",
         "human-glycin-transporter-t310-n100-gibbs.cif.gz",
         "human-glycine-transporter-t310-n100-gibbs.cif",
@@ -402,23 +405,86 @@ def plot_fes_panels(
     return out_path
 
 
+def plot_combined_fes(
+    xc: np.ndarray,
+    yc: np.ndarray,
+    fes: np.ndarray,
+    series: list[tuple[np.ndarray, np.ndarray, dict]],
+    out_path: Path,
+    dpi: int = 400,
+) -> Path:
+    """Clean combined FES overlay with balanced 2-column legend above (no header/inset)."""
+    configure_mpl(dpi=dpi)
+    fig, ax = plt.subplots(figsize=(10.2, 8.4))
+    cf = plot_fes_background(ax, xc, yc, fes, alpha=0.50)
+
+    ax.axvline(D1_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
+    ax.axhline(D6_CUTOFF_NM, color="black", linestyle="--", linewidth=2.0, zorder=3)
+    for x, y, style in series:
+        ax.scatter(x, y, **style)
+
+    ax.set_xlabel(XLABEL, fontsize=24)
+    ax.set_ylabel(YLABEL, fontsize=24)
+    ax.set_xlim(*XLIM)
+    ax.set_ylim(*YLIM)
+    ax.set_aspect("equal")
+    ax.tick_params(axis="both", labelsize=19)
+
+    cbar = fig.colorbar(cf, ax=ax, pad=0.03, fraction=0.046)
+    cbar.set_label("free energy / kT", fontsize=19, labelpad=10)
+    cbar.locator = MultipleLocator(2)
+    cbar.update_ticks()
+    cbar.ax.tick_params(labelsize=15)
+
+    ncol = 2 if len(series) == 4 else len(series)
+    leg = ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.015),
+        ncol=ncol,
+        fontsize=13.5,
+        frameon=True,
+        facecolor="white",
+        edgecolor="#CCCCCC",
+        framealpha=0.95,
+        columnspacing=1.2,
+        handletextpad=0.45,
+        markerscale=1.1,
+    )
+    leg.set_zorder(11)
+
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
 def plot_pie_summary(
     ensembles_pies: list[tuple[str, dict[str, float]]],
     out_path: Path,
     dpi: int = 500,
 ) -> Path:
     """Multi-panel conformational state pie summary with shared explicit-threshold legend."""
+    if len(ensembles_pies) == 5:
+        return plot_multipanel_pie(
+            ensembles=ensembles_pies,
+            state_keys=STATE_KEYS,
+            state_labels=STATE_LABELS,
+            state_desc_compact=STATE_DESC_COMPACT,
+            state_colors=STATE_COLORS,
+            text_colors=TEXT_COLORS,
+            suptitle="Human GlyT1 — Conformational State Populations (Distance MSM)",
+            legend_title="GlyT1 Gating States ($d_1$ = R71–D474, $d_6$ = Y62–W322)",
+            legend_note="MD MSM weighted by reversible MSM stationary\ndistribution (k = 200, lag = 25 ns).",
+            out_path=out_path,
+            dpi=dpi,
+        )
+
     configure_mpl(dpi=dpi)
     n = len(ensembles_pies)
     tags = [f"({chr(65 + i)})" for i in range(n)]
-
-    if n == 4:
-        nrows, ncols = 2, 2
-        figsize = (13.0, 10.8)
-    else:
-        nrows, ncols = 2, 3
-        figsize = (17.5, 10.8)
-
+    nrows, ncols = 2, 2
+    figsize = (13.0, 10.8)
     fig, axes = plt.subplots(nrows, ncols, figsize=figsize)
     axes_flat = np.atleast_1d(axes).ravel()
 
@@ -666,19 +732,10 @@ def main() -> None:
         (ensembles[k]["d1"], ensembles[k]["d6"], styles[k])
         for k in ensemble_order
     ]
-    plot_fes_overlay(
+    plot_combined_fes(
         xc, yc, fes,
         series=combined_series,
-        xlabel=XLABEL,
-        ylabel=YLABEL,
-        xlim=XLIM,
-        ylim=YLIM,
         out_path=args.fig_dir / "glyt1_gate_fes_combined.png",
-        equal_aspect=True,
-        vlines=(D1_CUTOFF_NM,),
-        hlines=(D6_CUTOFF_NM,),
-        fes_alpha=0.50,
-        legend_above=True,
     )
 
     # Panel comparison grid (1x3 or 2x2)

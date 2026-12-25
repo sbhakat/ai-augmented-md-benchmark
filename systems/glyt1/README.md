@@ -2,9 +2,7 @@
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sbhakat/ai-augmented-md-benchmark/blob/main/systems/glyt1/glyt1_fes_and_msm.ipynb)
 
-Comparison of **AI-augmented MD-MSM** (distance-based reversible Markov State Model across `34` adaptive MD trajectories = `340,034` frames) against **rMSA-AF2 (`n = 50`)**, **BioEmu-2 (`n = 200`)**, and **Gibbs 300 K (`n = 100`)** for **Human GlyT1**, capturing its alternating-access transition between **Inward-open**, **Occluded**, and **Outward-open** states.
-
-*(Note: `run_glyt1.py` automatically detects and incorporates **Gibbs 310 K** as soon as its mmCIF ensemble is added to `data/`.)*
+Comparison of **AI-augmented MD-MSM** (distance-based reversible Markov State Model across `34` adaptive MD trajectories = `340,034` frames) against **rMSA-AF2 (`n = 50`)**, **BioEmu-2 (`n = 200`)**, **Gibbs 300 K (`n = 100`)**, and **Gibbs 310 K (`n = 100`)** for **Human GlyT1**, capturing its alternating-access transition between **Inward-open**, **Occluded**, and **Outward-open** states.
 
 ---
 
@@ -40,7 +38,7 @@ All GlyT1 mmCIF generative ensembles (`570` residues, N-terminal sequence `KRGNW
 
 ### Reproducing the Analysis (Zero-Config After Clone)
 
-All required MD distance pickles, `COLVAR-geometric` (`rMSA-AF2`), generative mmCIF ensembles (`human-glycine-transporter-n200-bioemu2.cif.gz` — natively readable by `mdtraj.load`, and `human-glycin-transporter-t300-n100-gibbs.cif`), and pre-featurized `.csv`/`.pkl` tables are committed under [`data/`](data/).
+All required MD distance pickles, `COLVAR-geometric` (`rMSA-AF2`), generative mmCIF ensembles (`human-glycine-transporter-n200-bioemu2.cif.gz` — natively readable by `mdtraj.load`, `human-glycin-transporter-t300-n100-gibbs.cif`, and `human-glycine-transporter-n100-t310-gibbs.cif`), and pre-featurized `.csv`/`.pkl` tables are committed under [`data/`](data/).
 
 * **Interactive Jupyter / Google Colab Notebook:** [`glyt1_fes_and_msm.ipynb`](glyt1_fes_and_msm.ipynb)
 * **CLI Script (runs out of the box from repo root):**
@@ -62,11 +60,12 @@ Machine-readable tables: [`results/glyt1_state_populations.csv`](results/glyt1_s
 | **rMSA-AF2** | 50 | **22.00%** | **14.00%** | **64.00%** | 0.00% | `0.835 – 1.442` | `1.033 – 1.337` |
 | **BioEmu-2** | 200 | **16.50%** | **83.50%** | **0.00%** | 0.00% | `0.859 – 1.066` | `0.782 – 1.408` |
 | **Gibbs 300 K** | 100 | **0.00%** | **33.00%** | **67.00%** | 0.00% | `1.003 – 1.264` | `0.958 – 1.135` |
+| **Gibbs 310 K** | 100 | **0.00%** | **47.00%** | **53.00%** | 0.00% | `1.019 – 1.263` | `0.990 – 1.169` |
 
 > **Key observations:**
-> 1. **Striking complementary failure modes between BioEmu-2 and Gibbs 300 K:** Neither generative model captures the full alternating-access cycle of GlyT1, and they fail in **opposite directions**:
+> 1. **Striking complementary failure modes between BioEmu-2 and Gibbs (300 K & 310 K):** Neither generative model captures the full alternating-access cycle of GlyT1, and they fail in **opposite directions**:
 >    * **BioEmu-2 (`n = 200`)** remains strictly below the extracellular gate cutoff (`R71–D474 ≤ 1.066 nm < 1.10 nm`), sampling **0.00% Outward-open** and over-populating the **Occluded** basin (`83.5%` vs. `30.0%` in MD-MSM) with only `16.5%` Inward-open.
->    * **Gibbs 300 K (`n = 100`)** remains strictly below the intracellular gate cutoff (`Y62–W322 ≤ 1.135 nm < 1.18 nm`), sampling **0.00% Inward-open** — completely missing the dominant equilibrium basin (`46.9%` in MD-MSM) — while concentrating in **Outward** (`67.0%`) and **Occluded** (`33.0%`).
+>    * **Gibbs 300 K (`n = 100`) & Gibbs 310 K (`n = 100`)** remain strictly below the intracellular gate cutoff (`Y62–W322 ≤ 1.135 nm` at 300 K and `≤ 1.169 nm` at 310 K, both `< 1.18 nm`), sampling **0.00% Inward-open** — completely missing the dominant equilibrium basin (`46.9%` in MD-MSM) — while concentrating in **Outward** (`67.0%` at 300 K, `53.0%` at 310 K) and **Occluded** (`33.0%` at 300 K, `47.0%` at 310 K). Raising temperature from 300 K to 310 K shifts Gibbs slightly toward Occluded (`+14%`) but still never crosses into the Inward-open state.
 > 2. **rMSA-AF2 (`n = 50`)** is the only static/generative ensemble that spans all three major functional basins (`Inward 22.0%`, `Occluded 14.0%`, `Outward 64.0%`), although its relative populations are heavily inverted toward Outward-open (`64.0%` vs. `17.4%` in MD-MSM).
 > 3. **Effect of MSM Reweighting:** Because the MD dataset starts with `16` Outward trajectories vs. `10` Inward and `8` Occluded trajectories, raw unweighted MD overestimates Outward (`25.03%`). Reversible MSM reweighting corrects this starting-state bias to **`46.90%` Inward, `29.99%` Occluded, `17.36%` Outward, `5.75%` Unassigned**.
 
@@ -76,13 +75,13 @@ Machine-readable tables: [`results/glyt1_state_populations.csv`](results/glyt1_s
 
 ### 1. Alternating-Access Gate Free Energy Surface (`R71–D474` vs. `Y62–W322`)
 
-| Combined Overlay | 1×3 Ensemble Comparison |
+| Combined Overlay | 2×2 Ensemble Comparison |
 | :---: | :---: |
 | ![GlyT1 Gate FES Combined](figures/glyt1_gate_fes_combined.png) | ![GlyT1 Gate FES Panels](figures/glyt1_gate_fes_panels.png) |
 
-| rMSA-AF2 (n = 50) | BioEmu-2 (n = 200) | Gibbs 300 K (n = 100) |
-| :---: | :---: | :---: |
-| ![rMSA-AF2 FES](figures/glyt1_gate_fes_af2.png) | ![BioEmu-2 FES](figures/glyt1_gate_fes_bioemu2.png) | ![Gibbs 300K FES](figures/glyt1_gate_fes_gibbs300.png) |
+| rMSA-AF2 (n = 50) | BioEmu-2 (n = 200) | Gibbs 300 K (n = 100) | Gibbs 310 K (n = 100) |
+| :---: | :---: | :---: | :---: |
+| ![rMSA-AF2 FES](figures/glyt1_gate_fes_af2.png) | ![BioEmu-2 FES](figures/glyt1_gate_fes_bioemu2.png) | ![Gibbs 300K FES](figures/glyt1_gate_fes_gibbs300.png) | ![Gibbs 310K FES](figures/glyt1_gate_fes_gibbs310.png) |
 
 ### 2. 4-State Conformational Populations (Combined & Independent Pie Charts)
 
@@ -90,9 +89,9 @@ Machine-readable tables: [`results/glyt1_state_populations.csv`](results/glyt1_s
 
 ![GlyT1 Pie Legend](figures/pie_legend.png)
 
-| MD MSM | rMSA-AF2 | BioEmu-2 | Gibbs 300 K | Unweighted MD (SI) |
-| :---: | :---: | :---: | :---: | :---: |
-| ![MD MSM](figures/pie_md_msm.png) | ![rMSA-AF2](figures/pie_af2.png) | ![BioEmu-2](figures/pie_bioemu2.png) | ![Gibbs 300K](figures/pie_gibbs300.png) | ![Unweighted MD](figures/pie_md_unweighted.png) |
+| MD MSM | rMSA-AF2 | BioEmu-2 | Gibbs 300 K | Gibbs 310 K | Unweighted MD (SI) |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![MD MSM](figures/pie_md_msm.png) | ![rMSA-AF2](figures/pie_af2.png) | ![BioEmu-2](figures/pie_bioemu2.png) | ![Gibbs 300K](figures/pie_gibbs300.png) | ![Gibbs 310K](figures/pie_gibbs310.png) | ![Unweighted MD](figures/pie_md_unweighted.png) |
 
 ### 3. Distance-MSM Lag-Time Convergence (`k = 200`, `2–25 ns`)
 
