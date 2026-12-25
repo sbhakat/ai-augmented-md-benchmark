@@ -111,7 +111,7 @@ Machine-readable tables: [`results/glyt1_state_populations.csv`](results/glyt1_s
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | ![MD MSM](figures/pie_md_msm.png) | ![rMSA-AF2](figures/pie_af2.png) | ![BioEmu-2](figures/pie_bioemu2.png) | ![Gibbs 300K](figures/pie_gibbs300.png) | ![Gibbs 310K](figures/pie_gibbs310.png) | ![Unweighted MD](figures/pie_md_unweighted.png) |
 
-### 3. Y62 Side-Chain Flipping Free Energy Surface (`Y62` $\chi_1$ vs. $\chi_2$)
+### 3. Y62 Side-Chain Flipping Free Energy Surface (`Y62` $\chi_1$ vs. $\chi_2$) & Rotamer Pie Charts
 
 | Combined Overlay | 2×2 Ensemble Comparison |
 | :---: | :---: |
@@ -120,6 +120,14 @@ Machine-readable tables: [`results/glyt1_state_populations.csv`](results/glyt1_s
 | rMSA-AF2 (n = 50) | BioEmu-2 (n = 200) | Gibbs 300 K (n = 100) | Gibbs 310 K (n = 100) |
 | :---: | :---: | :---: | :---: |
 | ![rMSA-AF2 Y62 FES](figures/glyt1_y62_fes_af2.png) | ![BioEmu-2 Y62 FES](figures/glyt1_y62_fes_bioemu2.png) | ![Gibbs 300K Y62 FES](figures/glyt1_y62_fes_gibbs300.png) | ![Gibbs 310K Y62 FES](figures/glyt1_y62_fes_gibbs310.png) |
+
+![GlyT1 Y62 Pie Summary](figures/pie_y62_summary.png)
+
+![GlyT1 Y62 Pie Legend](figures/pie_y62_legend.png)
+
+| MD MSM | rMSA-AF2 | BioEmu-2 | Gibbs 300 K | Gibbs 310 K | Unweighted MD (SI) |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![MD MSM Y62](figures/pie_y62_md_msm.png) | ![rMSA-AF2 Y62](figures/pie_y62_af2.png) | ![BioEmu-2 Y62](figures/pie_y62_bioemu2.png) | ![Gibbs 300K Y62](figures/pie_y62_gibbs300.png) | ![Gibbs 310K Y62](figures/pie_y62_gibbs310.png) | ![Unweighted MD Y62](figures/pie_y62_md_unweighted.png) |
 
 ### 4. Distance-MSM Lag-Time Convergence (`k = 200`, `2–25 ns`)
 

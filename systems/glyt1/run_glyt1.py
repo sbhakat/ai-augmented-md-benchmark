@@ -148,6 +148,39 @@ TEXT_COLORS = {
     "Unassigned": "white",
 }
 
+# Y62 chi1 rotamer states (trans / gauche- / gauche+)
+Y62_STATE_KEYS = ["trans", "gauche-", "gauche+"]
+
+Y62_STATE_LABELS = {
+    "trans":   "trans",
+    "gauche-": "gauche−",
+    "gauche+": "gauche+",
+}
+
+Y62_STATE_DESC = {
+    "trans":   r"trans: $|\chi_1| > 2.0\ \mathrm{rad}$",
+    "gauche-": r"gauche−: $-2.0 \leq \chi_1 < 0.0\ \mathrm{rad}$",
+    "gauche+": r"gauche+: $0.0 \leq \chi_1 \leq 2.0\ \mathrm{rad}$",
+}
+
+Y62_STATE_DESC_COMPACT = {
+    "trans":   r"trans ($|\chi_1| > 2.0\ \mathrm{rad}$)",
+    "gauche-": r"gauche− ($-2.0 \leq \chi_1 < 0.0\ \mathrm{rad}$)",
+    "gauche+": r"gauche+ ($0.0 \leq \chi_1 \leq 2.0\ \mathrm{rad}$)",
+}
+
+Y62_STATE_COLORS = {
+    "trans":   "#0173B2",  # rich blue
+    "gauche-": "#DE8F05",  # warm amber
+    "gauche+": "#029E73",  # bluish green
+}
+
+Y62_TEXT_COLORS = {
+    "trans":   "white",
+    "gauche-": "#111111",
+    "gauche+": "white",
+}
+
 
 def make_scatter_style(key: str, n: int) -> dict:
     """Consistent scatter styling across GlyT1 FES overlays."""
@@ -916,12 +949,14 @@ def main() -> None:
             )
 
         y62_rows = []
+        y62_pop_map: dict[str, dict[str, float]] = {}
         for name, c1_arr, w_arr in [
             ("MD MSM", y62_c1_md, weights),
             ("Unweighted MD", y62_c1_md, None),
             *[(display_names[k], ensembles[k]["y62_chi1"], None) for k in ensemble_order],
         ]:
             rp = compute_y62_rotamer_populations(c1_arr, weights=w_arr)
+            y62_pop_map[name] = rp
             y62_rows.append({
                 "Ensemble": name,
                 "n_samples": len(c1_arr),
@@ -931,6 +966,50 @@ def main() -> None:
             })
         df_y62 = pd.DataFrame(y62_rows)
         df_y62.to_csv(args.results_dir / "glyt1_y62_rotamer_populations.csv", index=False)
+
+        # Y62 rotamer pie charts (independent + legend + combined summary + SI unweighted MD)
+        y62_pie_specs: list[tuple[str, str, dict[str, float]]] = [
+            ("pie_y62_md_msm.png", "MD MSM", y62_pop_map["MD MSM"]),
+            ("pie_y62_md_unweighted.png", "Unweighted MD", y62_pop_map["Unweighted MD"]),
+        ]
+        for k in ensemble_order:
+            y62_pie_specs.append((f"pie_y62_{k}.png", display_names[k], y62_pop_map[display_names[k]]))
+
+        for fname, title, probs in y62_pie_specs:
+            plot_standalone_pie(
+                probs=probs,
+                title=title,
+                state_keys=Y62_STATE_KEYS,
+                state_labels=Y62_STATE_LABELS,
+                state_colors=Y62_STATE_COLORS,
+                text_colors=Y62_TEXT_COLORS,
+                out_path=args.fig_dir / fname,
+            )
+
+        plot_standalone_legend(
+            state_keys=Y62_STATE_KEYS,
+            state_desc=Y62_STATE_DESC,
+            state_colors=Y62_STATE_COLORS,
+            title=r"GlyT1 Y62 Side-Chain Rotamer Definitions ($\chi_1$ Dihedral Angle)",
+            out_path=args.fig_dir / "pie_y62_legend.png",
+        )
+
+        y62_summary_pies = [("MD MSM", y62_pop_map["MD MSM"])] + [
+            (display_names[k], y62_pop_map[display_names[k]]) for k in ensemble_order
+        ]
+        if len(y62_summary_pies) == 5:
+            plot_multipanel_pie(
+                ensembles=y62_summary_pies,
+                state_keys=Y62_STATE_KEYS,
+                state_labels=Y62_STATE_LABELS,
+                state_desc_compact=Y62_STATE_DESC_COMPACT,
+                state_colors=Y62_STATE_COLORS,
+                text_colors=Y62_TEXT_COLORS,
+                suptitle=r"Human GlyT1 — Y62 Side-Chain Flipping Populations ($\chi_1$ Rotamers)",
+                legend_title=r"Y62 $\chi_1$ Rotamer States",
+                legend_note="MD MSM weighted by reversible distance-MSM\nstationary distribution (k = 200, lag = 25 ns).",
+                out_path=args.fig_dir / "pie_y62_summary.png",
+            )
 
     # Optional mirror to working folder
     if args.mirror_fig_dir is not None:

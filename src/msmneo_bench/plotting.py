@@ -231,7 +231,9 @@ def _render_pie_on_axis(
         ang = 0.5 * (w.theta1 + w.theta2)
         rad = np.deg2rad(ang)
         if pct >= 10.0:
-            if pct >= 90.0:
+            if len(keys) == 1 or pct >= 99.95:
+                r_txt = 0.0
+            elif pct >= 90.0:
                 r_txt = 0.36
             elif pct >= 40.0:
                 r_txt = 0.50
