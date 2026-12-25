@@ -114,3 +114,13 @@ Machine-readable summary table: [`results/plasmepsin2_state_populations.csv`](re
 | MD MSM | AF2 Subsampling | BioEmu-2 | Gibbs 300 K | Gibbs 310 K |
 | :---: | :---: | :---: | :---: | :---: |
 | ![MD MSM](figures/pie_md_msm.png) | ![AF2](figures/pie_af2_subsampling.png) | ![BioEmu-2](figures/pie_bioemu2.png) | ![Gibbs 300K](figures/pie_gibbs_300K.png) | ![Gibbs 310K](figures/pie_gibbs_310K.png) |
+
+### 5. Flap Opening Populations (`1.7 nm` Dashed-Line Cutoff; MSM-Weighted MD MSM)
+
+![Plasmepsin-II Flap Pies Combined](figures/plm2_flap_pies_combined.png)
+
+![Flap Legend](figures/pie_flap_legend.png)
+
+| MD MSM | AF2 Subsampling | BioEmu-2 | Gibbs 300 K | Gibbs 310 K |
+| :---: | :---: | :---: | :---: | :---: |
+| ![MD MSM](figures/pie_flap_md_msm.png) | ![AF2](figures/pie_flap_af2_subsampling.png) | ![BioEmu-2](figures/pie_flap_bioemu2.png) | ![Gibbs 300K](figures/pie_flap_gibbs_300K.png) | ![Gibbs 310K](figures/pie_flap_gibbs_310K.png) |

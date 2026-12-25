@@ -112,6 +112,33 @@ TEXT_COLORS = {
     "Other":  "white",
 }
 
+FLAP_KEYS = ["Flap_Closed", "Flap_Open"]
+
+FLAP_LABELS = {
+    "Flap_Closed": "Flap Closed",
+    "Flap_Open":   "Flap Open",
+}
+
+FLAP_DESC = {
+    "Flap_Closed": r"Flap Closed: Asp36 C$\alpha$–Val80 C$\alpha$ $< 1.7\ \mathrm{nm}$ (below dashed line)",
+    "Flap_Open":   r"Flap Open: Asp36 C$\alpha$–Val80 C$\alpha$ $\geq 1.7\ \mathrm{nm}$ (above dashed line)",
+}
+
+FLAP_DESC_COMPACT = {
+    "Flap_Closed": r"Flap Closed ($< 1.7$ nm)",
+    "Flap_Open":   r"Flap Open ($\geq 1.7$ nm)",
+}
+
+FLAP_COLORS = {
+    "Flap_Closed": "#0173B2",  # rich blue
+    "Flap_Open":   "#D55E00",  # vermilion
+}
+
+FLAP_TEXT_COLORS = {
+    "Flap_Closed": "white",
+    "Flap_Open":   "white",
+}
+
 SCATTER_STYLES = {
     "af2":      dict(color="#111111", marker="o", s=42, edgecolor="white", linewidth=0.55, alpha=0.85, label="AF2 subsampling (n=80)", zorder=5),
     "bioemu2":  dict(color="#E6194B", marker="D", s=42, edgecolor="black", linewidth=0.50, alpha=0.82, label="BioEmu-2 (n=200)", zorder=6),
@@ -266,11 +293,11 @@ def plot_single_fes_panel(
     series: list[tuple[np.ndarray, np.ndarray, dict]],
     xlabel: str,
     ylabel: str,
-    title: str,
     xlim: tuple[float, float],
     ylim: tuple[float, float],
     out_path: Path,
     *,
+    title: str | None = None,
     equal_aspect: bool = False,
     hlines: tuple[float, ...] = (),
     inset_text: str | None = None,
@@ -279,7 +306,7 @@ def plot_single_fes_panel(
 ) -> Path:
     """Plot a clean standalone single-ensemble FES projection with crystal references."""
     configure_mpl(dpi=dpi)
-    fig, ax = plt.subplots(figsize=(9.8, 8.6))
+    fig, ax = plt.subplots(figsize=(9.8, 8.2))
     cf = plot_fes_background(ax, xc, yc, fes, alpha=0.50)
 
     for x, y, style in series:
@@ -331,9 +358,11 @@ def plot_single_fes_panel(
         markerscale=0.92,
     )
     leg.set_zorder(11)
-    fig.suptitle(title, fontsize=21, fontweight="bold", y=0.995)
-
-    fig.tight_layout(rect=[0, 0, 1, 0.96])
+    if title:
+        fig.suptitle(title, fontsize=21, fontweight="bold", y=0.995)
+        fig.tight_layout(rect=[0, 0, 1, 0.96])
+    else:
+        fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
@@ -571,20 +600,13 @@ def main() -> None:
     panel_letters = ["(A)", "(B)", "(C)", "(D)"]
     for letter, key in zip(panel_letters, ["af2", "bioemu2", "gibbs300", "gibbs310"]):
         dname = display_names[key]
-        p = pop_table[dname]
-        inset = (
-            f"Closed (1LF4): {p['Closed']:.1f}%\n"
-            f"Open (2BJU): {p['Open']:.1f}%\n"
-            f"Other/F2: {p['Flip2'] + p['Other']:.1f}%"
-        )
         trp_panels.append({
             "x": ensembles[key]["trp_chi1"],
             "y": ensembles[key]["trp_chi2"],
             "style": {**SCATTER_STYLES[key], "s": 46},
             "title": f"{letter}  {dname}",
-            "inset": inset,
         })
-        # Also save standalone individual Trp43 FES
+        # Also save standalone individual Trp43 FES (no top header, no inset box)
         plot_single_fes_panel(
             xc_trp, yc_trp, fes_trp,
             series=[
@@ -593,13 +615,10 @@ def main() -> None:
             ],
             xlabel=r"Trp43 $\chi_1$ (radian)",
             ylabel=r"Trp43 $\chi_2$ (radian)",
-            title=f"Plasmepsin-II — {dname}",
             xlim=(-np.pi, np.pi),
             ylim=(-np.pi, np.pi),
             out_path=args.fig_dir / f"plm2_trp43_fes_{key}.png",
             equal_aspect=True,
-            inset_text=inset,
-            inset_loc="lower_left",
         )
 
     plot_custom_2x2_panels(
@@ -612,13 +631,12 @@ def main() -> None:
         out_path=args.fig_dir / "plm2_trp43_fes_panels.png",
         equal_aspect=True,
         crystal_refs=crys_trp,
-        inset_loc="lower_left",
     )
 
     # -------------------------------------------------------------------------
-    # 4B. Tyr79 chi1 vs. DIST2 (Flap Opening: Asp36 CA -- Val80 CA)
+    # 4B. Tyr79 chi1 vs. Flap Opening (Asp36 CA -- Val80 CA)
     # -------------------------------------------------------------------------
-    print("5. Generating Tyr79 chi1 vs. DIST2 FES figures...")
+    print("5. Generating Tyr79 chi1 vs. Flap Opening FES figures...")
     series_tyr_all = [
         (ensembles["af2"]["tyr_chi1"], ensembles["af2"]["dist2"], SCATTER_STYLES["af2"]),
         (ensembles["bioemu2"]["tyr_chi1"], ensembles["bioemu2"]["dist2"], SCATTER_STYLES["bioemu2"]),
@@ -630,7 +648,7 @@ def main() -> None:
         xc_tyr, yc_tyr, fes_tyr,
         series=series_tyr_all,
         xlabel=r"Tyr79 $\chi_1$ (radian)",
-        ylabel="DIST2: Flap Opening (nm)",
+        ylabel="Flap Opening (nm)",
         xlim=(-np.pi, np.pi),
         ylim=(0.50, 2.60),
         out_path=args.fig_dir / "plm2_tyr79_dist2_fes_combined.png",
@@ -642,19 +660,11 @@ def main() -> None:
     for letter, key in zip(panel_letters, ["af2", "bioemu2", "gibbs300", "gibbs310"]):
         dname = display_names[key]
         ens = ensembles[key]
-        flap_pct = float((ens["dist2"] >= FLAP_OPEN_CUTOFF_NM).mean()) * 100.0
-        tyr_flip_pct = float((np.abs(ens["tyr_chi1"]) > 2.0).mean()) * 100.0
-        inset = (
-            f"DIST2 ≥ 1.7 nm: {flap_pct:.1f}%\n"
-            f"Tyr79 flip (|χ₁|>2): {tyr_flip_pct:.1f}%\n"
-            f"DIST2: {ens['dist2'].min():.2f}–{ens['dist2'].max():.2f} nm"
-        )
         tyr_panels.append({
             "x": ens["tyr_chi1"],
             "y": ens["dist2"],
             "style": {**SCATTER_STYLES[key], "s": 46},
             "title": f"{letter}  {dname}",
-            "inset": inset,
         })
         plot_single_fes_panel(
             xc_tyr, yc_tyr, fes_tyr,
@@ -663,21 +673,18 @@ def main() -> None:
                 *[(np.array([cx]), np.array([cy]), st) for cx, cy, st in crys_tyr],
             ],
             xlabel=r"Tyr79 $\chi_1$ (radian)",
-            ylabel="DIST2: Flap Opening (nm)",
-            title=f"Plasmepsin-II — {dname}",
+            ylabel="Flap Opening (nm)",
             xlim=(-np.pi, np.pi),
             ylim=(0.50, 2.60),
             out_path=args.fig_dir / f"plm2_tyr79_dist2_fes_{key}.png",
             hlines=(FLAP_OPEN_CUTOFF_NM,),
-            inset_text=inset,
-            inset_loc="upper_right",
         )
 
     plot_custom_2x2_panels(
         xc_tyr, yc_tyr, fes_tyr,
         panel_specs=tyr_panels,
         xlabel=r"Tyr79 $\chi_1$ (radian)",
-        ylabel="DIST2: Flap Opening (nm)",
+        ylabel="Flap Opening (nm)",
         xlim=(-np.pi, np.pi),
         ylim=(0.50, 2.60),
         out_path=args.fig_dir / "plm2_tyr79_dist2_fes_panels.png",
@@ -686,9 +693,9 @@ def main() -> None:
     )
 
     # -------------------------------------------------------------------------
-    # 4C. Trp43 chi1 vs. DIST2 (Cryptic Pocket - Flap Coupling FES)
+    # 4C. Trp43 chi1 vs. Flap Opening (Cryptic Pocket - Flap Coupling FES)
     # -------------------------------------------------------------------------
-    print("6. Generating Trp43 chi1 vs. DIST2 FES figures...")
+    print("6. Generating Trp43 chi1 vs. Flap Opening FES figures...")
     series_td_all = [
         (ensembles["af2"]["trp_chi1"], ensembles["af2"]["dist2"], SCATTER_STYLES["af2"]),
         (ensembles["bioemu2"]["trp_chi1"], ensembles["bioemu2"]["dist2"], SCATTER_STYLES["bioemu2"]),
@@ -700,7 +707,7 @@ def main() -> None:
         xc_td, yc_td, fes_td,
         series=series_td_all,
         xlabel=r"Trp43 $\chi_1$ (radian)",
-        ylabel="DIST2: Flap Opening (nm)",
+        ylabel="Flap Opening (nm)",
         xlim=(-np.pi, np.pi),
         ylim=(0.55, 2.60),
         out_path=args.fig_dir / "plm2_trp43_dist2_fes_combined.png",
@@ -712,24 +719,17 @@ def main() -> None:
     for letter, key in zip(panel_letters, ["af2", "bioemu2", "gibbs300", "gibbs310"]):
         dname = display_names[key]
         ens = ensembles[key]
-        p = pop_table[dname]
-        flap_pct = float((ens["dist2"] >= FLAP_OPEN_CUTOFF_NM).mean()) * 100.0
-        inset = (
-            f"Open (2BJU): {p['Open']:.1f}%\n"
-            f"DIST2 ≥ 1.7 nm: {flap_pct:.1f}%"
-        )
         td_panels.append({
             "x": ens["trp_chi1"],
             "y": ens["dist2"],
             "style": {**SCATTER_STYLES[key], "s": 46},
             "title": f"{letter}  {dname}",
-            "inset": inset,
         })
     plot_custom_2x2_panels(
         xc_td, yc_td, fes_td,
         panel_specs=td_panels,
         xlabel=r"Trp43 $\chi_1$ (radian)",
-        ylabel="DIST2: Flap Opening (nm)",
+        ylabel="Flap Opening (nm)",
         xlim=(-np.pi, np.pi),
         ylim=(0.55, 2.60),
         out_path=args.fig_dir / "plm2_trp43_dist2_fes_panels.png",
@@ -777,6 +777,54 @@ def main() -> None:
         legend_title="Trp43 Cryptic-Pocket States",
         legend_note="MD MSM: reversible ML-MSM (k=100, lag=10 ns)\nPCCA+ on Trp43 sin/cos(χ₁, χ₂)",
         out_path=args.fig_dir / "plm2_pocket_pies_combined.png",
+    )
+
+    # -------------------------------------------------------------------------
+    # 6. Flap Opening Population Pie Charts (Dashed Line Cutoff: 1.7 nm)
+    # -------------------------------------------------------------------------
+    print("8. Generating Flap Opening (1.7 nm cutoff) pie charts...")
+    md_open = float(weights[dist2_flat >= FLAP_OPEN_CUTOFF_NM].sum())
+    flap_specs = [
+        ("MD MSM", "pie_flap_md_msm.png", {"Flap_Closed": 1.0 - md_open, "Flap_Open": md_open}),
+    ]
+    for key, fname in [
+        ("af2", "pie_flap_af2_subsampling.png"),
+        ("bioemu2", "pie_flap_bioemu2.png"),
+        ("gibbs300", "pie_flap_gibbs_300K.png"),
+        ("gibbs310", "pie_flap_gibbs_310K.png"),
+    ]:
+        p_open = float((ensembles[key]["dist2"] >= FLAP_OPEN_CUTOFF_NM).mean())
+        flap_specs.append((display_names[key], fname, {"Flap_Closed": 1.0 - p_open, "Flap_Open": p_open}))
+
+    for title, fname, probs in flap_specs:
+        plot_standalone_pie(
+            title=title,
+            probs=probs,
+            state_keys=FLAP_KEYS,
+            state_labels=FLAP_LABELS,
+            state_colors=FLAP_COLORS,
+            text_colors=FLAP_TEXT_COLORS,
+            out_path=args.fig_dir / fname,
+        )
+
+    plot_standalone_legend(
+        state_keys=FLAP_KEYS,
+        state_desc=FLAP_DESC,
+        state_colors=FLAP_COLORS,
+        title="Plasmepsin-II Flap Opening States (Cutoff = 1.7 nm dashed line; MD MSM is MSM-weighted)",
+        out_path=args.fig_dir / "pie_flap_legend.png",
+    )
+    plot_multipanel_pie(
+        ensembles=[(t, p) for t, _, p in flap_specs],
+        state_keys=FLAP_KEYS,
+        state_labels=FLAP_LABELS,
+        state_desc_compact=FLAP_DESC_COMPACT,
+        state_colors=FLAP_COLORS,
+        text_colors=FLAP_TEXT_COLORS,
+        suptitle="Plasmepsin-II — Flap Opening Populations",
+        legend_title="Flap Opening States",
+        legend_note="Dashed line cutoff: Asp36 Cα–Val80 Cα = 1.7 nm\nMD MSM weighted by stationary distribution",
+        out_path=args.fig_dir / "plm2_flap_pies_combined.png",
     )
 
     if args.mirror_fig_dir is not None:
