@@ -1,0 +1,6 @@
+Ensemble,Inward_pct,Occluded_pct,Outward_pct,Unassigned_pct
+MD MSM,46.9,29.99,17.36,5.75
+Unweighted MD,43.31,27.12,25.03,4.54
+rMSA-AF2 (n = 50),22.0,14.0,64.0,0.0
+BioEmu-2 (n = 200),16.5,83.5,0.0,0.0
+Gibbs 300 K (n = 100),0.0,33.0,67.0,0.0

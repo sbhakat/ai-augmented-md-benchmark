@@ -27,7 +27,8 @@ Each system lives in its own folder under `systems/<system_name>/` containing it
 | [**Plasmepsin-II**](systems/plasmepsin2/README.md) | Aspartic Protease | Trp43 ($\chi_1, \chi_2$) cryptic pocket opening & Tyr79 ($\chi_1$) / `DIST2` flap dynamics | **Completed** |
 | [**T4 Lysozyme (T4L)**](systems/t4l/README.md) | Glycoside Hydrolase | Hinge-bending (`d1`, `d2`) & Phe4 locking mechanism (`p`) | **Completed** |
 | [**BRAF (WT & V600E)**](systems/braf/README.md) | Ser/Thr Protein Kinase | Oncogenic V600E shift: Phe595 ($\chi_1, \chi_2$), `Lys483–Glu501` salt bridge & `Asp594–Ser602` A-loop | **Completed** |
-| BAX, GlyT1, TNF | Apoptosis regulators, transporters, cytokines | Multi-system conformational landscape benchmark | *Planned* |
+| [**Human GlyT1**](systems/glyt1/README.md) | SLC6 Neurotransmitter Transporter | Alternating-access gating (`R71–D474` TM1↔TM10 & `Y62–W322` TM1↔TM6) distance MSM | **Completed** |
+| BAX, TNF | Apoptosis regulators, cytokines | Multi-system conformational landscape benchmark | *Planned* |
 
 ---
 
