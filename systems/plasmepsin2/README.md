@@ -27,12 +27,11 @@ All MD topologies (`prot.pdb`), PLUMED COLVAR trajectories, and generative mmCIF
 
 1. **MSM Construction (`msmneo` / `deeptime`):**
    * 320 adaptive MD trajectories sampled at `stride = 20` (`5,001` frames/traj = **1,600,320 frames**) stored compactly in `data/plm2_md_stride20.npz`.
-   * Featurized by $[\sin\chi_1, \cos\chi_1, \sin\chi_2, \cos\chi_2]$ of `Trp43`, clustered with K-means++ (`k = 100`, `max_iter = 200`, `fixed_seed = 1`), and fitted with a reversible Maximum-Likelihood MSM at `lag = 500` frames (`10 ns`, `100/100` active states).
-   * Coarse-grained via **6-state PCCA+** and grouped into four functional Trp43 cryptic-pocket states:
-     * **Closed (`1LF4`-like, Normal):** $\chi_1 \approx +1.22,\; \chi_2 \approx -1.79\text{ rad}$
-     * **Open Pocket (`2BJU`-like, Flip-1):** $\chi_1 \approx -0.98,\; \chi_2 \approx +1.37\text{ rad}$
-     * **Flip-2 (`4Z22`-like):** $\chi_1 \approx -1.18,\; \chi_2 \approx -1.68\text{ rad}$
-     * **Other / Intermediate ($S_1$–$S_3$):** minor / bridging rotamer basins
+   * Featurized by $[\sin\chi_1, \cos\chi_1, \sin\chi_2, \cos\chi_2]$ of `Trp43`, clustered with K-means++ (`k = 50`, `max_iter = 200`, `fixed_seed = 1`), and fitted with a reversible Maximum-Likelihood MSM at `lag = 500` frames (`10 ns`, `50/50` active states).
+   * Coarse-grained via **6-state PCCA+ ($\mathcal{S}_1$–$\mathcal{S}_6$)** reproducing all six canonical Trp43 basins and grouped into three cryptic-pocket states:
+     * **Closed ($\mathcal{S}_6$, `1LF4`-like):** $\chi_1 \approx +1.22,\; \chi_2 \approx -1.75\text{ rad}$
+     * **Open ($\mathcal{S}_5$ `2BJU`-like + $\mathcal{S}_4$ `4Z22`-like):** cryptic-pocket open basins ($\chi_1 \approx -1.04, \chi_2 \approx +1.43$ and $\chi_1 \approx -1.28, \chi_2 \approx -1.50\text{ rad}$)
+     * **Other ($\mathcal{S}_1$–$\mathcal{S}_3$):** remaining minor / intermediate Trp43 rotamer basins
 2. **Reweighted Free Energy Surfaces:** Computed with MSM stationary trajectory weights (`100 × 100` bins, $F = -\ln P$ in $k_B T$ units) along:
    * `Trp43` $\chi_1$ vs. `Trp43` $\chi_2$
    * `Tyr79` $\chi_1$ vs. `DIST2`
@@ -55,17 +54,17 @@ python systems/plasmepsin2/run_plasmepsin2.py
 
 Machine-readable summary table: [`results/plasmepsin2_state_populations.csv`](results/plasmepsin2_state_populations.csv)
 
-| Ensemble | $n$ | Closed (`1LF4`) | Open Pocket (`2BJU`) | Flip-2 (`4Z22`) | Other / Interm. | Flap Open ($\text{DIST2} \ge 1.7\text{ nm}$) | Tyr79 Flipped ($\|\chi_1\| > 2.0\text{ rad}$) | DIST2 Range (nm) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **MD MSM** | 1,600,320 frames (MSM-weighted) | **87.13%** | **12.74%** | **0.07%** | **0.06%** | **0.89%** | **16.69%** | `0.52 – 2.78` |
-| **AF2 Subsampling** | 80 | **81.25%** | **3.75%** | 0.00% | **15.00%** | 0.00% | **2.50%** | `1.20 – 1.62` |
-| **BioEmu-2** | 200 | **100.00%** | **0.00%** | 0.00% | 0.00% | 0.00% | **1.00%** | `0.97 – 1.45` |
-| **Gibbs 300 K** | 100 | **100.00%** | **0.00%** | 0.00% | 0.00% | 0.00% | 0.00% | `1.06 – 1.63` |
-| **Gibbs 310 K** | 100 | **99.00%** | **0.00%** | 0.00% | **1.00%** | **3.00%** | **4.00%** | `1.17 – 1.93` |
+| Ensemble | $n$ | Closed ($\mathcal{S}_6$) | Open ($\mathcal{S}_5 + \mathcal{S}_4$) | Other ($\mathcal{S}_1$–$\mathcal{S}_3$) | Flap Closed ($< 1.7\text{ nm}$) | Flap Open ($\ge 1.7\text{ nm}$) | Tyr79 Flipped ($\|\chi_1\| > 2.0\text{ rad}$) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MD MSM** | 1,600,320 frames (MSM-weighted) | **87.68%** | **12.16%** | **0.16%** | **99.13%** | **0.87%** | **16.30%** |
+| **AF2 Subsampling** | 80 | **75.00%** | **3.75%** | **21.25%** | **100.00%** | 0.00% | **2.50%** |
+| **BioEmu-2** | 200 | **100.00%** | **0.00%** | 0.00% | **100.00%** | 0.00% | **1.00%** |
+| **Gibbs 300 K** | 100 | **100.00%** | **0.00%** | 0.00% | **100.00%** | 0.00% | 0.00% |
+| **Gibbs 310 K** | 100 | **99.00%** | **0.00%** | **1.00%** | **97.00%** | **3.00%** | **4.00%** |
 
 > **Key observations:**
-> 1. **Cryptic pocket (`Trp43` $\chi_1, \chi_2$):** While **MD-MSM** captures the cryptic-pocket open state (`2BJU`-like, **12.74%**) and **AF2 subsampling** recovers a small open subpopulation (**3.75%**, 3/80), **BioEmu-2 (0.0%)**, **Gibbs 300 K (0.0%)**, and **Gibbs 310 K (0.0%)** remain completely trapped in the closed `1LF4`-like rotamer basin (except 1 Gibbs 310 K frame in a minor state at $\chi_1 = +2.97\text{ rad}$).
-> 2. **Flap opening & Tyr79 (`Tyr79` $\chi_1$ vs. `DIST2`):** BioEmu-2 stays strictly closed (`DIST2` $\le 1.45\text{ nm}$), and Gibbs 300 K never crosses `1.70 nm` (`0%` Tyr79 flipping). Raising Gibbs temperature to **310 K** expands flap opening (`DIST2` up to `1.93 nm`, `3.0%` $\ge 1.7\text{ nm}$) and induces occasional Tyr79 flipping (`4.0%`), yet still fails to open the Trp43 cryptic pocket.
+> 1. **Cryptic pocket (`Trp43` $\chi_1, \chi_2$):** Under the 6-state PCCA+ partition ($\mathcal{S}_6$ Closed, $\mathcal{S}_5 + \mathcal{S}_4$ Open, $\mathcal{S}_1$–$\mathcal{S}_3$ Other), **MD-MSM** captures **12.16%** Open cryptic-pocket states ($\mathcal{S}_5$: `12.09%`, $\mathcal{S}_4$: `0.07%`) and **AF2 subsampling** recovers **3.75%** (`3/80` in $\mathcal{S}_5$) plus **21.25%** Other (`11` in $\mathcal{S}_2$, `6` in $\mathcal{S}_3$). In contrast, **BioEmu-2 (0.0%)**, **Gibbs 300 K (0.0%)**, and **Gibbs 310 K (0.0%)** never sample the open cryptic pocket ($\mathcal{S}_5$ or $\mathcal{S}_4$).
+> 2. **Flap opening (`1.7 nm` cutoff):** BioEmu-2 (`0.97–1.45 nm`) and Gibbs 300 K (`1.06–1.63 nm`) remain 100% Flap Closed. Raising Gibbs temperature to **310 K** yields **3.0%** Flap Open (`DIST2` up to `1.93 nm`) and `4.0%` Tyr79 flipping, yet still fails to open the Trp43 cryptic pocket.
 
 ---
 
@@ -105,7 +104,9 @@ Machine-readable summary table: [`results/plasmepsin2_state_populations.csv`](re
 | :---: | :---: |
 | ![Trp43 DIST2 Combined](figures/plm2_trp43_dist2_fes_combined.png) | ![Trp43 DIST2 Panels](figures/plm2_trp43_dist2_fes_panels.png) |
 
-### 4. Trp43 Cryptic-Pocket State Populations (Combined & Independent Pie Charts)
+### 4. 6-State PCCA+ Partition & Trp43 Cryptic-Pocket State Populations
+
+![6-State PCCA+ Map](figures/plm2_trp43_pcca6_state_map.png)
 
 ![Plasmepsin-II Pocket Pies Combined](figures/plm2_pocket_pies_combined.png)
 

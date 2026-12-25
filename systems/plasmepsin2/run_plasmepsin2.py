@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.ticker import MultipleLocator
 import mdtraj as md
 import numpy as np
@@ -69,46 +70,40 @@ ENSEMBLE_CIFS = {
 
 FLAP_OPEN_CUTOFF_NM = 1.70
 
-# 4-way cryptic-pocket macrostate grouping of the 6 PCCA+ states:
-#   - Closed (1LF4-like):  Normal basin (Trp43 chi1 ~ +1.2, chi2 ~ -1.8)
-#   - Open (2BJU-like):    Flip-1 cryptic-pocket open basin (Trp43 chi1 ~ -1.0, chi2 ~ +1.4)
-#   - Flip-2 (4Z22-like):  Flip-2 basin (Trp43 chi1 ~ -1.2, chi2 ~ -1.7)
-#   - Other / Interm.:     Minor/intermediate Trp43 rotamer states (S1-S3)
-STATE_KEYS = ["Closed", "Open", "Flip2", "Other"]
+# 3-way cryptic-pocket macrostate grouping of the 6 PCCA+ states (k=50, lag=500):
+#   - Closed (S6):       1LF4-like closed pocket (Trp43 chi1 ~ +1.2, chi2 ~ -1.8)
+#   - Open   (S5 + S4):  2BJU-like (S5) + 4Z22-like (S4) open cryptic pocket states
+#   - Other  (S1–S3):    remaining minor / intermediate Trp43 rotamer states
+STATE_KEYS = ["Closed", "Open", "Other"]
 
 STATE_LABELS = {
     "Closed": "Closed",
     "Open":   "Open",
-    "Flip2":  "Flip-2",
     "Other":  "Other",
 }
 
 STATE_DESC = {
-    "Closed": r"Closed (1LF4-like): Trp43 $\chi_1 \approx +1.2$, $\chi_2 \approx -1.8$ rad",
-    "Open":   r"Open Pocket (2BJU-like): Trp43 $\chi_1 \approx -1.0$, $\chi_2 \approx +1.4$ rad",
-    "Flip2":  r"Flip-2 (4Z22-like): Trp43 $\chi_1 \approx -1.2$, $\chi_2 \approx -1.7$ rad",
-    "Other":  r"Other / Intermediate: minor Trp43 rotamers ($S_1$–$S_3$)",
+    "Closed": r"Closed ($\mathcal{S}_6$, 1LF4-like): Trp43 $\chi_1 \approx +1.2$, $\chi_2 \approx -1.8$ rad",
+    "Open":   r"Open ($\mathcal{S}_5$ 2BJU + $\mathcal{S}_4$ 4Z22): cryptic pocket open states",
+    "Other":  r"Other ($\mathcal{S}_1$–$\mathcal{S}_3$): intermediate / minor Trp43 rotamers",
 }
 
 STATE_DESC_COMPACT = {
-    "Closed": r"Closed (1LF4): $\chi_1 \approx +1.2,\ \chi_2 \approx -1.8$",
-    "Open":   r"Open (2BJU): $\chi_1 \approx -1.0,\ \chi_2 \approx +1.4$",
-    "Flip2":  r"Flip-2 (4Z22): $\chi_1 \approx -1.2,\ \chi_2 \approx -1.7$",
-    "Other":  r"Other / Interm. ($S_1$–$S_3$)",
+    "Closed": r"Closed ($\mathcal{S}_6$: 1LF4)",
+    "Open":   r"Open ($\mathcal{S}_5$ 2BJU + $\mathcal{S}_4$ 4Z22)",
+    "Other":  r"Other ($\mathcal{S}_1$–$\mathcal{S}_3$)",
 }
 
 # Okabe-Ito colorblind-safe palette
 STATE_COLORS = {
     "Closed": "#0173B2",  # rich blue
     "Open":   "#D55E00",  # vermilion (cryptic pocket open)
-    "Flip2":  "#CC78BC",  # soft magenta (4Z22-like)
-    "Other":  "#029E73",  # bluish green (intermediate/minor)
+    "Other":  "#029E73",  # bluish green (other states)
 }
 
 TEXT_COLORS = {
     "Closed": "white",
     "Open":   "white",
-    "Flip2":  "#111111",
     "Other":  "white",
 }
 
@@ -242,44 +237,97 @@ def featurize_and_save_ensembles(data_dir: Path) -> dict[str, dict[str, np.ndarr
     return ensembles
 
 
-def map_pcca_to_pocket_states(
-    trp_chi1_flat: np.ndarray,
-    trp_chi2_flat: np.ndarray,
+def map_pcca_to_canonical_s1_s6(
+    msm_res,
     pcca_res,
-) -> dict[int, str]:
-    """Deterministically map 6 PCCA+ states to Closed (1LF4), Open (2BJU), Flip2 (4Z22), Other."""
-    # Match each PCCA+ state by circular centroid proximity to the 3 canonical basins:
-    #   Closed (1LF4): (+1.22, -1.75)
-    #   Open   (2BJU): (-1.04, +1.43)
-    #   Flip2  (4Z22): (-1.28, -1.50)
-    def circ_dist(a1, a2, b1, b2):
-        d1 = np.arctan2(np.sin(a1 - b1), np.cos(a1 - b1))
-        d2 = np.arctan2(np.sin(a2 - b2), np.cos(a2 - b2))
-        return float(np.hypot(d1, d2))
+) -> tuple[dict[int, int], dict[int, str]]:
+    """Deterministically map 6 PCCA+ states to canonical S1..S6 matching the reference state map:
+      - S1: top-edge wrap (-3.0, +1.9)   -> Other
+      - S2: right/left-low (+2.3, +0.3)  -> Other
+      - S3: middle-left (-1.0, 0.0)      -> Other
+      - S4: 4Z22 basin (-1.28, -1.50)    -> Open
+      - S5: 2BJU basin (-1.04, +1.43)    -> Open
+      - S6: 1LF4 basin (+1.22, -1.75)    -> Closed
+    """
+    canonical_probes = {
+        1: (-3.00,  1.90),
+        2: ( 2.30,  0.30),
+        3: (-1.00,  0.00),
+        4: (-1.282, -1.502),
+        5: (-1.043,  1.430),
+        6: ( 1.217, -1.746),
+    }
+    probe_pts = np.array([
+        [np.sin(a), np.cos(a), np.sin(b), np.cos(b)]
+        for a, b in canonical_probes.values()
+    ], dtype=np.float64)
+    pcca_ids = assign_points_to_pcca(probe_pts, msm_res, pcca_res)
+    if len(set(pcca_ids)) != 6:
+        raise ValueError(f"Expected 6 distinct PCCA+ basins, got probe IDs: {pcca_ids}")
 
-    centroids = {}
-    for s in range(pcca_res.n_metastable):
-        mask = pcca_res.frame_assignments == s
-        c1 = float(np.arctan2(np.sin(trp_chi1_flat[mask]).mean(), np.cos(trp_chi1_flat[mask]).mean()))
-        c2 = float(np.arctan2(np.sin(trp_chi2_flat[mask]).mean(), np.cos(trp_chi2_flat[mask]).mean()))
-        centroids[s] = (c1, c2)
+    raw_to_s = {int(pid): s_num for pid, s_num in zip(pcca_ids, range(1, 7))}
+    s_to_group = {1: "Other", 2: "Other", 3: "Other", 4: "Open", 5: "Open", 6: "Closed"}
+    raw_to_group = {pid: s_to_group[s_num] for pid, s_num in raw_to_s.items()}
+    return raw_to_s, raw_to_group
 
-    s_closed = min(centroids, key=lambda s: circ_dist(*centroids[s], 1.217, -1.746))
-    s_open = min(centroids, key=lambda s: circ_dist(*centroids[s], -1.043, 1.430))
-    s_flip2 = min(centroids, key=lambda s: circ_dist(*centroids[s], -1.282, -1.502))
-    assert len({s_closed, s_open, s_flip2}) == 3, f"Degenerate state mapping: {centroids}"
 
-    mapping = {}
-    for s in range(pcca_res.n_metastable):
-        if s == s_closed:
-            mapping[s] = "Closed"
-        elif s == s_open:
-            mapping[s] = "Open"
-        elif s == s_flip2:
-            mapping[s] = "Flip2"
-        else:
-            mapping[s] = "Other"
-    return mapping
+def plot_pcca6_state_map(
+    trp_c1_flat: np.ndarray,
+    trp_c2_flat: np.ndarray,
+    frame_assignments: np.ndarray,
+    weights: np.ndarray,
+    raw_to_s: dict[int, int],
+    crystals: dict[str, dict[str, float]],
+    out_path: Path,
+    dpi: int = 400,
+) -> Path:
+    """Plot the 6-state PCCA+ partition (S1..S6) on Trp43 (chi1, chi2) matching the reference map."""
+    configure_mpl(dpi=dpi)
+    s_frames = np.array([raw_to_s[int(x)] for x in frame_assignments], dtype=np.int32)
+    nbins = 100
+    xedges = np.linspace(-np.pi, np.pi, nbins + 1)
+    yedges = np.linspace(-np.pi, np.pi, nbins + 1)
+    grid = np.full((nbins, nbins), np.nan)
+    best_w = np.zeros((nbins, nbins))
+    for s_num in range(1, 7):
+        m = s_frames == s_num
+        h, _, _ = np.histogram2d(trp_c1_flat[m], trp_c2_flat[m], bins=[xedges, yedges], weights=weights[m])
+        h = h.T
+        upd = h > best_w
+        grid[upd] = s_num
+        best_w[upd] = h[upd]
+
+    fig, ax = plt.subplots(figsize=(9.5, 7.8))
+    cmap = ListedColormap(plt.get_cmap("viridis")(np.linspace(0.0, 1.0, 6)))
+    norm = BoundaryNorm(np.arange(0.5, 7.5, 1.0), cmap.N)
+    im = ax.pcolormesh(xedges, yedges, grid, cmap=cmap, norm=norm, shading="flat")
+
+    ax.scatter([crystals["2BJU"]["trp_chi1"]], [crystals["2BJU"]["trp_chi2"]],
+               color="blue", s=95, zorder=5, label="PDB: 2BJU (Open, $\\mathcal{S}_5$)")
+    ax.scatter([crystals["1LF4"]["trp_chi1"]], [crystals["1LF4"]["trp_chi2"]],
+               color="red", s=95, zorder=5, label="PDB: 1LF4 (Closed, $\\mathcal{S}_6$)")
+    ax.scatter([crystals["4Z22"]["trp_chi1"]], [crystals["4Z22"]["trp_chi2"]],
+               color="magenta", s=95, zorder=5, label="PDB: 4Z22 (Open, $\\mathcal{S}_4$)")
+
+    ax.set_xlim(-np.pi, np.pi)
+    ax.set_ylim(-np.pi, np.pi)
+    ax.set_aspect("equal")
+    ax.set_xlabel(r"Trp43 $\chi_1$ (radian)", fontsize=24)
+    ax.set_ylabel(r"Trp43 $\chi_2$ (radian)", fontsize=24)
+    ax.tick_params(labelsize=18)
+    ax.legend(loc="upper right", fontsize=14.5, frameon=True, facecolor="white", edgecolor="#CCCCCC", framealpha=0.93)
+
+    cbar = fig.colorbar(im, ax=ax, ticks=[1, 2, 3, 4, 5, 6], pad=0.03, fraction=0.046)
+    cbar.set_ticklabels([r"$\mathcal{S}_1$", r"$\mathcal{S}_2$", r"$\mathcal{S}_3$",
+                         r"$\mathcal{S}_4$", r"$\mathcal{S}_5$", r"$\mathcal{S}_6$"])
+    cbar.set_label("state", fontsize=20)
+    cbar.ax.tick_params(labelsize=17)
+
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
 
 
 def _to_sincos(c1: np.ndarray, c2: np.ndarray) -> np.ndarray:
@@ -471,7 +519,7 @@ def main() -> None:
     parser.add_argument("--results-dir", type=Path, default=Path(__file__).resolve().parent / "results")
     parser.add_argument("--mirror-fig-dir", type=Path, default=None, help="Optional extra folder to copy PNGs")
     parser.add_argument("--featurize-only", action="store_true")
-    parser.add_argument("--n-clusters", type=int, default=100)
+    parser.add_argument("--n-clusters", type=int, default=50)
     parser.add_argument("--lagtime", type=int, default=500)
     args = parser.parse_args()
 
@@ -486,7 +534,7 @@ def main() -> None:
         print("Featurization complete (--featurize-only).")
         return
 
-    print("2. Loading MD stride-20 features and building reversible MSM (k=100, lag=500)...")
+    print(f"2. Loading MD stride-20 features and building reversible MSM (k={args.n_clusters}, lag={args.lagtime})...")
     md_npz = np.load(args.data_dir / "plm2_md_stride20.npz")
     trp_c1_trajs = md_npz["trp_chi1"]
     trp_c2_trajs = md_npz["trp_chi2"]
@@ -510,13 +558,22 @@ def main() -> None:
     dist2_flat = dist2_trajs.ravel().astype(np.float64)
     weights = msm_res.weights
 
-    state_map = map_pcca_to_pocket_states(trp_c1_flat, trp_c2_flat, pcca)
+    raw_to_s, state_map = map_pcca_to_canonical_s1_s6(msm_res, pcca)
 
-    # Compute grouped cryptic-pocket populations for MD MSM & each ensemble
+    # Save reproduced 6-state PCCA+ state map (S1..S6)
+    plot_pcca6_state_map(
+        trp_c1_flat, trp_c2_flat, pcca.frame_assignments, weights, raw_to_s, crystals,
+        out_path=args.fig_dir / "plm2_trp43_pcca6_state_map.png",
+    )
+
+    # Compute grouped cryptic-pocket populations (S6=Closed, S5+S4=Open, S1-S3=Other)
     pop_table: dict[str, dict[str, float]] = {}
+    md_s_pops = {f"S{s_num}": 0.0 for s_num in range(1, 7)}
     md_pops = {k: 0.0 for k in STATE_KEYS}
     for s_idx, group_name in state_map.items():
-        md_pops[group_name] += float(pcca.metastable_populations[s_idx]) * 100.0
+        p_pct = float(pcca.metastable_populations[s_idx]) * 100.0
+        md_pops[group_name] += p_pct
+        md_s_pops[f"S{raw_to_s[s_idx]}"] = p_pct
     pop_table["MD MSM"] = md_pops
 
     display_names = {
@@ -529,11 +586,13 @@ def main() -> None:
     summary_rows = [{
         "Ensemble": "MD MSM",
         "N": len(weights),
-        **{k: round(md_pops[k], 2) for k in STATE_KEYS},
-        "Flap_Open_DIST2_ge_1.7nm_pct": round(float(weights[dist2_flat >= FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
+        "Closed_S6": round(md_pops["Closed"], 2),
+        "Open_S5_S4": round(md_pops["Open"], 2),
+        "Other_S1_S3": round(md_pops["Other"], 2),
+        **{k: round(v, 3) for k, v in md_s_pops.items()},
+        "Flap_Open_ge_1.7nm_pct": round(float(weights[dist2_flat >= FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
+        "Flap_Closed_lt_1.7nm_pct": round(float(weights[dist2_flat < FLAP_OPEN_CUTOFF_NM].sum()) * 100.0, 2),
         "Tyr79_Flipped_abs_chi1_gt_2.0_pct": round(float(weights[np.abs(tyr_c1_flat) > 2.0].sum()) * 100.0, 2),
-        "DIST2_min_nm": round(float(dist2_flat.min()), 3),
-        "DIST2_max_nm": round(float(dist2_flat.max()), 3),
     }]
 
     for key in ["af2", "bioemu2", "gibbs300", "gibbs310"]:
@@ -542,17 +601,23 @@ def main() -> None:
         assigned = assign_points_to_pcca(sc, msm_res, pcca)
         n = len(assigned)
         pops = {k: 0.0 for k in STATE_KEYS}
+        s_pops = {f"S{s_num}": 0.0 for s_num in range(1, 7)}
         for s_idx, group_name in state_map.items():
-            pops[group_name] += float((assigned == s_idx).sum()) / n * 100.0
+            p_pct = float((assigned == s_idx).sum()) / n * 100.0
+            pops[group_name] += p_pct
+            s_pops[f"S{raw_to_s[s_idx]}"] = p_pct
         pop_table[display_names[key]] = pops
+        flap_open_pct = float((ens["dist2"] >= FLAP_OPEN_CUTOFF_NM).mean()) * 100.0
         summary_rows.append({
             "Ensemble": display_names[key],
             "N": n,
-            **{k: round(pops[k], 2) for k in STATE_KEYS},
-            "Flap_Open_DIST2_ge_1.7nm_pct": round(float((ens["dist2"] >= FLAP_OPEN_CUTOFF_NM).mean()) * 100.0, 2),
+            "Closed_S6": round(pops["Closed"], 2),
+            "Open_S5_S4": round(pops["Open"], 2),
+            "Other_S1_S3": round(pops["Other"], 2),
+            **{k: round(v, 3) for k, v in s_pops.items()},
+            "Flap_Open_ge_1.7nm_pct": round(flap_open_pct, 2),
+            "Flap_Closed_lt_1.7nm_pct": round(100.0 - flap_open_pct, 2),
             "Tyr79_Flipped_abs_chi1_gt_2.0_pct": round(float((np.abs(ens["tyr_chi1"]) > 2.0).mean()) * 100.0, 2),
-            "DIST2_min_nm": round(float(ens["dist2"].min()), 3),
-            "DIST2_max_nm": round(float(ens["dist2"].max()), 3),
         })
 
     df_summary = pd.DataFrame(summary_rows)
@@ -763,7 +828,7 @@ def main() -> None:
         state_keys=STATE_KEYS,
         state_desc=STATE_DESC,
         state_colors=STATE_COLORS,
-        title="Plasmepsin-II Trp43 Cryptic-Pocket States (6-State PCCA+ MSM, k = 100, lag = 500 frames / 10 ns)",
+        title="Plasmepsin-II Trp43 Cryptic-Pocket States (6-State PCCA+ MSM, k = 50, lag = 500 frames / 10 ns)",
         out_path=args.fig_dir / "pie_legend.png",
     )
     plot_multipanel_pie(
@@ -775,7 +840,7 @@ def main() -> None:
         text_colors=TEXT_COLORS,
         suptitle="Plasmepsin-II — Trp43 Cryptic-Pocket State Populations",
         legend_title="Trp43 Cryptic-Pocket States",
-        legend_note="MD MSM: reversible ML-MSM (k=100, lag=10 ns)\nPCCA+ on Trp43 sin/cos(χ₁, χ₂)",
+        legend_note="MD MSM: reversible ML-MSM (k=50, lag=10 ns)\nPCCA+ (S₆=Closed, S₅+S₄=Open, S₁–S₃=Other)",
         out_path=args.fig_dir / "plm2_pocket_pies_combined.png",
     )
 
