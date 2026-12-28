@@ -16,6 +16,7 @@ __pycache__/
 *.npz
 !systems/plasmepsin2/data/plm2_md_stride20.npz
 !systems/t4l/data/t4l_md_r1_r2_stride5.npz
+!systems/bax/data/bax_md_32trajs_features.npz
 *.npy
 *.h5
 *.hdf5

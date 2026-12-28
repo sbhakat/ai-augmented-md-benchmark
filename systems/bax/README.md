@@ -1,33 +1,35 @@
-# Human BAX: C-Terminal $\alpha 9$-Helix Dislodgement Benchmark
+# Human BAX: C-Terminal $\alpha 9$-Helix Dislodgement & Regulatory Latch Benchmark
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sbhakat/ai-augmented-md-benchmark/blob/main/systems/bax/bax_fes_and_msm.ipynb)
 
-Comparison of **AI-augmented MD-MSM** (`31` AF2-seeded 500 ns explicit-solvent MD trajectories = `155,000` frames, `15.5 µs` aggregate) against **AF2 MSA subsampling (`n = 32`)**, **BioEmu-2 (`n = 200`)**, **Gibbs 300 K (`n = 100`)**, and **Gibbs 310 K (`n = 100`)** for pro-apoptotic **Human BAX**, benchmarking sampling of C-terminal **$\alpha 9$-helix dislodgement** from the canonical hydrophobic BC groove.
+Comparison of **AI-augmented MD-MSM** (`32` AF2-seeded 500 ns explicit-solvent MD trajectories = `160,000` frames, `16.0 µs` aggregate) against **AF2 MSA subsampling (`n = 32`)**, **BioEmu-2 (`n = 200`)**, **Gibbs 300 K (`n = 100`)**, and **Gibbs 310 K (`n = 100`)** for pro-apoptotic **Human BAX**, mapping C-terminal **$\alpha 9$-helix dislodgement**, rupture of the regulatory **`Asp98–Ser184`** ($\alpha 4\text{–}\alpha 9$) latch, hydrophobic BC-groove exit, and $\alpha 9$ secondary-structure integrity.
 
 ---
 
 ## System, Residue Numbering & Collective Variables
 
-All 32 AF2 MSA-subsampling PDBs (`MSA-subsampling/prot1..32.pdb`) and all three generative mmCIF ensembles share exact **1:1 full-length human BAX numbering (`192` residues, zero offset, `1,487` heavy atoms/model)**:
+All 32 explicit-solvent MD trajectories (`prot-masses.pdb`), 32 AF2 MSA-subsampling PDBs (`MSA-subsampling/prot1..32.pdb`), and all three generative mmCIF ensembles share exact **1:1 full-length human BAX numbering (`192` residues, zero offset)**:
 
-| Collective Variable | Residue Selection | Definition & State Boundaries |
+| Collective Variable | Residue Selection | Physical Meaning & State Boundaries |
 | :--- | :--- | :--- |
-| **$\mathrm{RMSD}_{\alpha 9}$ (nm)** | Residues `170–191` (`α9` backbone) | Backbone RMSD after full-backbone alignment to closed BC-groove reference `prot1.pdb` (verified $r = 0.984$ against initial frames of `rms-a9.xvg`). Free-energy barriers on the 1D MD-MSM profile partition three states:<br>• **Closed (groove-seated):** $< 0.48\text{ nm}$<br>• **Partially Displaced (rim-tilted):** $0.48\text{–}0.80\text{ nm}$<br>• **Dislodged (groove-released):** $\ge 0.80\text{ nm}$ |
-| **$\alpha 5\text{–}\alpha 9$ Groove COM Distance (nm)** | `108–127` ($\alpha 5$ Cα) ↔ `170–191` ($\alpha 9$ Cα) | Separates intact rigid-body release from the hydrophobic BC groove ($> 2.0\text{ nm}$) vs. local intra-groove flexing ($1.1\text{–}1.6\text{ nm}$) |
-| **$\alpha 9$ Helicity (%)** | Residues `170–191` (DSSP) | Fraction of $\alpha$-helical residues (`H`), distinguishing rigid-body $\alpha 9$ dislodgement from partial C-terminal unfolding/fraying |
+| **Core-Aligned $\alpha 9$ Cα RMSD (nm)** | $\alpha 9$ (`170–191` Cα) aligned on $\alpha 1\text{–}\alpha 8$ core (`16–165` Cα) | Isolates rigid-body $\alpha 9$ release relative to closed BC-groove `prot1.pdb`. Free-energy barriers on the 3D MD-MSM landscape partition three states:<br>• **Closed (groove-seated):** $< 0.55\text{ nm}$<br>• **Partially Displaced (unlatched):** $0.55\text{–}1.00\text{ nm}$<br>• **Dislodged (groove-released):** $\ge 1.00\text{ nm}$ |
+| **`Asp98–Ser184` Cα Latch (nm)** | `Asp98 Cα` ($\alpha 4$) ↔ `Ser184 Cα` ($\alpha 9$) | Conserved regulatory latch governing BAX activation (phosphomimetic `S184E` dislodges $\alpha 9$; `S184V` locks it). **Latched:** $< 0.85\text{ nm}$; **Unlatched:** $\ge 0.85\text{ nm}$ |
+| **$\alpha 5\text{–}\alpha 9$ Groove COM (nm)** | `108–127` ($\alpha 5$ Cα) ↔ `170–191` ($\alpha 9$ Cα) | Hydrophobic BC-groove radial separation |
+| **$\alpha 9$ Helicity (%)** | Residues `170–191` (DSSP `H` fraction) | Distinguishes intact rigid-body $\alpha 9$ release from partial in-groove C-terminal fraying |
 
 ---
 
 ## Methods (`msmneo` / MSMBuilder Neo Pipeline)
 
-1. **MD Dataset (`data/rms-a9.xvg`):** `31` trajectories $\times$ `5,000` frames (`dt = 100 ps`, `500 ns`/traj, **`155,000` frames = `15.5 µs`**), seeded from AF2 MSA-subsampling structures (including dislodged seeds such as `traj 28`, which spans `0.507–3.150 nm` and dynamically bridges dislodged and partially displaced basins).
-2. **1D Reversible MSM (`msmneo` / `deeptime`):**
-   * K-means++ clustering (`k = 50`, `max_iter = 100`, `fixed_seed = 1`) on $\mathrm{RMSD}_{\alpha 9}$, followed by a reversible Maximum-Likelihood MSM at `lag = 50` frames (`5.0 ns`; `50/50` active states, smoothly converged across `0.5–10 ns`, [`results/bax_msm_lag_convergence.csv`](results/bax_msm_lag_convergence.csv)).
-   * **MSM Weighting:** The 1D free energy profile $F(\mathrm{RMSD}_{\alpha 9}) = -\ln P$ ($k_B T$) and all MD-MSM state populations are weighted by the reversible MSM stationary trajectory weights (`msm_res.weights`).
+1. **Full 32-Trajectory MD Dataset (`data/bax_md_32trajs_features.npz`, `3.5 MB`):**
+   * Featurized directly from all `32` explicit-solvent GROMACS trajectories (`trajfit-prot1..32.xtc`, `5,000` frames each at `dt = 100 ps` = **`160,000` frames, `16.0 µs`**).
+2. **3D Reversible MSM (`msmneo` / `deeptime`):**
+   * K-means++ clustering (`k = 100`, `max_iter = 100`, `fixed_seed = 1`) on the 3D $\alpha 9$-activation coordinate vector $[\mathrm{RMSD}_{\alpha 9,\mathrm{core}},\; d_{\alpha 5\text{–}\alpha 9},\; d_{\mathrm{Asp98\text{–}Ser184}}]$, followed by a reversible Maximum-Likelihood MSM at `lag = 50` frames (`5.0 ns`; `80/100` connected reversible microstates covering `95.6%` of frames, converged within `0.3%` across `5–10 ns` and robust across `k = 40–100`, [`results/bax_msm_lag_convergence.csv`](results/bax_msm_lag_convergence.csv)).
+   * **MSM Weighting:** All three 2D Free Energy Surfaces (`Core-Aligned α9 RMSD` vs. `α5–α9 Groove COM`, `Asp98–Ser184 Latch`, and `α9 Helicity`), the 1D FES, and all MD-MSM pie charts are rigorously weighted by the reversible MSM stationary trajectory weights (`msm_res.weights`).
 
 ### Reproducing the Analysis (Zero-Config After Clone)
 
-All required data (`rms-a9.xvg`, `MSA-subsampling/prot1..32.pdb`, `bax-bioemu2-n200.cif`, `bax-gibbs-n100-t300.cif`, `bax-gibbs-t310-n100.cif`, and pre-featurized `.csv`/`.pkl` tables) are committed under [`data/`](data/).
+All required data (`bax_md_32trajs_features.npz`, `rms-a9.xvg`, `MSA-subsampling/prot1..32.pdb`, `bax-bioemu2-n200.cif`, `bax-gibbs-n100-t300.cif`, `bax-gibbs-t310-n100.cif`, and pre-featurized `.csv`/`.pkl` tables) are committed under [`data/`](data/).
 
 * **Interactive Jupyter / Google Colab Notebook:** [`bax_fes_and_msm.ipynb`](bax_fes_and_msm.ipynb)
 * **CLI Script (runs out of the box from repo root):**
@@ -42,48 +44,62 @@ python systems/bax/run_bax.py
 
 Machine-readable tables: [`results/bax_state_populations.csv`](results/bax_state_populations.csv) | [`results/bax_msm_lag_convergence.csv`](results/bax_msm_lag_convergence.csv)
 
-| Ensemble | $n$ | Closed (`< 0.48 nm`) | Partially Displaced (`0.48–0.80 nm`) | Dislodged (`≥ 0.80 nm`) | $\mathrm{RMSD}_{\alpha 9}$ Range (nm) | $\alpha 5\text{–}\alpha 9$ COM (nm) | $\alpha 9$ Helicity Mean (Min) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **MD MSM** | 155,000 (MSM-weighted) | **33.61%** | **63.18%** | **3.20%** | `0.131 – 3.150` | — | — |
-| **Unweighted MD** | 155,000 (raw) | **38.41%** | **56.97%** | **4.62%** | `0.131 – 3.150` | — | — |
-| **AF2 subsampling** | 32 | **84.38%** | **3.12%** | **12.50%** | `0.000 – 2.793` | `1.294 – 2.780` | **99.0%** (`95.5%`) |
-| **BioEmu-2** | 200 | **95.50%** | **4.50%** | **0.00%** | `0.147 – 0.583` | `1.091 – 1.537` | **74.8%** (`36.4%`) |
-| **Gibbs 300 K** | 100 | **100.00%** | **0.00%** | **0.00%** | `0.088 – 0.443` | `1.247 – 1.562` | **95.6%** (`63.6%`) |
-| **Gibbs 310 K** | 100 | **100.00%** | **0.00%** | **0.00%** | `0.089 – 0.377` | `1.225 – 1.493` | **94.6%** (`77.3%`) |
+| Ensemble | $n$ | Closed (`< 0.55 nm`) | Partially Displaced (`0.55–1.00 nm`) | Dislodged (`≥ 1.00 nm`) | `Asp98–Ser184` Unlatched (`≥ 0.85 nm`) | Core `α9` RMSD (nm) | `Asp98–Ser184` (nm) | `α9` Helicity Mean (Min) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MD MSM** | 160,000 (MSM-weighted) | **39.73%** | **57.80%** | **2.47%** | **60.52%** | `0.105 – 4.403` | `0.435 – 5.444` | **85.4%** (`0.0%`) |
+| **Unweighted MD** | 160,000 (raw) | **40.52%** | **51.68%** | **7.80%** | **60.50%** | `0.105 – 4.403` | `0.435 – 5.444` | **84.0%** (`0.0%`) |
+| **AF2 subsampling** | 32 | **81.25%** | **6.25%** | **12.50%** | **40.62%** | `0.000 – 3.550` | `0.582 – 4.152` | **99.0%** (`95.5%`) |
+| **BioEmu-2** | 200 | **99.00%** | **1.00%** | **0.00%** | **1.00%** | `0.137 – 0.573` | `0.462 – 1.081` | **74.8%** (`36.4%`) |
+| **Gibbs 300 K** | 100 | **100.00%** | **0.00%** | **0.00%** | **1.00%** | `0.085 – 0.413` | `0.497 – 0.920` | **95.6%** (`63.6%`) |
+| **Gibbs 310 K** | 100 | **100.00%** | **0.00%** | **0.00%** | **1.00%** | `0.087 – 0.424` | `0.511 – 0.871` | **94.6%** (`77.3%`) |
 
 > **Key observations:**
-> 1. **Zero $\alpha 9$-helix dislodgement in both BioEmu-2 and Gibbs:** Neither **BioEmu-2 (`0.00%`, max `0.583 nm`)** nor **Gibbs 300 K / 310 K (`0.00%`, max `0.443 / 0.377 nm`)** ever dislodges the C-terminal $\alpha 9$ transmembrane helix out of the hydrophobic BC groove—in stark contrast to **AF2 MSA subsampling (`12.50%` = 4/32 dislodged up to `2.793 nm`, $\alpha 5\text{–}\alpha 9$ COM up to `2.78 nm`)** and **MD-MSM (`3.20%` Dislodged up to `3.150 nm`, `63.18%` Partially Displaced)**.
-> 2. **Partial helix fraying instead of rigid-body release in BioEmu-2:** The `4.50%` of BioEmu-2 structures crossing `0.48 nm` do **not** exit the BC groove ($\alpha 5\text{–}\alpha 9$ COM remains trapped at `1.09–1.54 nm`); instead, BioEmu-2 partially unfolds/frays $\alpha 9$ in place (mean helicity drops to `74.8%`, min `36.4%`), whereas AF2 releases an intact helix (`99.0%` mean helicity, min `95.5%`).
-> 3. **Complete groove anchoring in Gibbs across temperature:** Increasing Gibbs temperature from `300 K` to `310 K` produces zero release (`100.0%` Closed at both temperatures), underscoring that reference-fold displacement flows cannot surmount large helix-dislodgement free-energy barriers.
+> 1. **Complete failure of both BioEmu-2 and Gibbs to break the regulatory `Asp98–Ser184` latch or dislodge $\alpha 9$:** In the 3D MD-MSM equilibrium landscape, the global free-energy minimum is the **Unlatched / Partially Displaced** state (`57.80%` Partially Displaced, `60.52%` Unlatched at `Asp98–Ser184 ≈ 1.25 nm`), with a `2.47%` Dislodged basin extending beyond `1.00 nm`. By contrast, **BioEmu-2 (`99.0%` Closed / `99.0%` Latched, `0.00%` Dislodged)**, **Gibbs 300 K (`100.0%` Closed / `99.0%` Latched)**, and **Gibbs 310 K (`100.0%` Closed / `99.0%` Latched)** remain virtually locked in the closed, latched groove (`Asp98–Ser184 ≈ 0.55–0.70 nm`).
+> 2. **AF2 MSA subsampling (`n = 32`) uniquely captures latch rupture and intact $\alpha 9$ dislodgement** (`40.62%` Unlatched, `12.50%` Dislodged up to `3.55 nm` core RMSD / `4.15 nm` `Asp98–Ser184`, with `99.0%` intact $\alpha 9$ helicity), explaining why AF2-seeded MD unlocked the full multi-basin activation landscape.
+> 3. **In-groove C-terminal fraying in BioEmu-2:** The 2D Helicity FES reveals that while **MD-MSM** retains high $\alpha 9$ helicity (`85.4%` mean) across Closed, Partially Displaced, and Dislodged states, **BioEmu-2** stays trapped in the Closed groove (`< 0.55 nm`) while partially fraying $\alpha 9$ down to `36.4%` helicity (`74.8%` mean).
 
 ---
 
 ## Figures
 
-### 1. 1D MSM-Reweighted Free Energy Profile $F(\mathrm{RMSD}_{\alpha 9})$ & Ensemble Projections
+### 1. Regulatory `Asp98–Ser184` Latch vs. Core-Aligned $\alpha 9$ RMSD (2D FES)
 
-| Combined Projection | 2×2 Ensemble Comparison |
+| Combined Overlay | 2×2 Ensemble Comparison |
 | :---: | :---: |
-| ![BAX 1D FES Combined](figures/bax_a9_fes_1d_combined.png) | ![BAX 1D FES Panels](figures/bax_a9_fes_1d_panels.png) |
+| ![BAX Latch Combined](figures/bax_a9_latch_fes_combined.png) | ![BAX Latch Panels](figures/bax_a9_latch_fes_panels.png) |
 
 | AF2 subsampling (n = 32) | BioEmu-2 (n = 200) | Gibbs 300 K (n = 100) | Gibbs 310 K (n = 100) |
 | :---: | :---: | :---: | :---: |
-| ![AF2 BAX FES](figures/bax_a9_fes_af2.png) | ![BioEmu-2 BAX FES](figures/bax_a9_fes_bioemu2.png) | ![Gibbs 300K BAX FES](figures/bax_a9_fes_gibbs300.png) | ![Gibbs 310K BAX FES](figures/bax_a9_fes_gibbs310.png) |
+| ![AF2 Latch](figures/bax_a9_latch_fes_af2.png) | ![BioEmu-2 Latch](figures/bax_a9_latch_fes_bioemu2.png) | ![Gibbs 300K Latch](figures/bax_a9_latch_fes_gibbs300.png) | ![Gibbs 310K Latch](figures/bax_a9_latch_fes_gibbs310.png) |
 
-### 2. Groove Exit vs. Partial Helix Fraying ($\alpha 5\text{–}\alpha 9$ COM & DSSP Helicity)
+### 2. Hydrophobic BC-Groove Exit: $\alpha 5\text{–}\alpha 9$ Groove COM vs. $\alpha 9$ RMSD (2D FES)
 
-![BAX Structural Coupling](figures/bax_a9_structural_comparison.png)
+| Combined Overlay | 2×2 Ensemble Comparison |
+| :---: | :---: |
+| ![BAX Groove Combined](figures/bax_a9_groove_fes_combined.png) | ![BAX Groove Panels](figures/bax_a9_groove_fes_panels.png) |
 
-### 3. 3-State $\alpha 9$ Dislodgement Populations (Combined & Independent Pie Charts)
+### 3. Secondary-Structure Integrity: $\alpha 9$ Helicity vs. $\alpha 9$ RMSD (2D FES)
 
-![BAX Pie Summary](figures/pie_bax_summary.png)
+| Combined Overlay | 2×2 Ensemble Comparison |
+| :---: | :---: |
+| ![BAX Helicity Combined](figures/bax_a9_helicity_fes_combined.png) | ![BAX Helicity Panels](figures/bax_a9_helicity_fes_panels.png) |
 
-![BAX Pie Legend](figures/pie_bax_legend.png)
+### 4. 3-State $\alpha 9$ Dislodgement & 2-State `Asp98–Ser184` Latch Pie Charts
+
+![BAX Dislodgement Pie Summary](figures/pie_bax_summary.png)
+
+![BAX Dislodgement Legend](figures/pie_bax_legend.png)
 
 | MD MSM | AF2 subsampling | BioEmu-2 | Gibbs 300 K | Gibbs 310 K | Unweighted MD (SI) |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | ![MD MSM](figures/pie_bax_md_msm.png) | ![AF2](figures/pie_bax_af2.png) | ![BioEmu-2](figures/pie_bax_bioemu2.png) | ![Gibbs 300K](figures/pie_bax_gibbs300.png) | ![Gibbs 310K](figures/pie_bax_gibbs310.png) | ![Unweighted MD](figures/pie_bax_md_unweighted.png) |
 
-### 4. 1D MSM Lag-Time Convergence (`k = 50`, `0.5–10 ns`)
+![BAX Latch Pie Summary](figures/pie_bax_latch_summary.png)
 
-![BAX Lag Convergence](figures/bax_lag_convergence.png)
+![BAX Latch Legend](figures/pie_bax_latch_legend.png)
+
+### 5. Full-Range 1D FES (`0–4.5 nm`) & 3D MSM Lag-Time Convergence (`0.5–10 ns`)
+
+| Full-Range 1D FES | 3D MSM Lag Convergence |
+| :---: | :---: |
+| ![BAX 1D FES](figures/bax_a9_fes_1d_combined.png) | ![BAX Lag Convergence](figures/bax_lag_convergence.png) |
