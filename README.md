@@ -12,13 +12,13 @@ Generative AI algorithms such as **BioEmu-2** and **Gibbs** promise rapid sampli
 2. **Coupled allosteric and catalytic transitions** (e.g., DFG-Phe flipping coupled to $\alpha$C-helix salt-bridge dynamics in kinases).
 3. **Thermodynamic Boltzmann weights** relative to equilibrium free energy surfaces (FES) reconstructed via **AI-augmented molecular simulation** (enhanced/adaptive MD + Markov State Modeling).
 
-This repository provides a modular, reproducible codebase built on [**MSMBuilder Neo (`msmbuilder-neo`)**](https://github.com/sbhakat/msmbuilder-neo) (with `deeptime` and `mdtraj`) to project generative ensembles onto MSM-reweighted free energy landscapes and quantify macrostate population agreement across multiple protein systems.
+This repository provides a modular, reproducible codebase built on [**MSMBuilder Neo (`msmbuilder-neo`)**](https://github.com/sbhakat/msmbuilder-neo) (with `deeptime` and `mdtraj`) to project generative ensembles onto MSM-reweighted free energy landscapes and quantify macrostate population agreement across eight biologically diverse protein systems.
 
 ---
 
-## Benchmark Systems
+## Benchmark Systems (Final Suite — 8 Systems)
 
-Each system lives in its own folder under `systems/<system_name>/` containing its own README, results, figures, trimmed `msmneo` notebook, analysis script, and feature `.pkl` files:
+Each system lives in its own folder under `systems/<system_name>/` containing its own README, quantitative results, publication figures, Colab-ready `msmneo` notebook, analysis script, and featurized MD/generative ensemble inputs:
 
 | System | Protein Family | Target Conformational Transition | Status |
 | :--- | :--- | :--- | :---: |
@@ -27,10 +27,9 @@ Each system lives in its own folder under `systems/<system_name>/` containing it
 | [**Plasmepsin-II**](systems/plasmepsin2/README.md) | Aspartic Protease | Trp43 ($\chi_1, \chi_2$) cryptic pocket opening & Tyr79 ($\chi_1$) / `DIST2` flap dynamics | **Completed** |
 | [**T4 Lysozyme (T4L)**](systems/t4l/README.md) | Glycoside Hydrolase | Hinge-bending (`d1`, `d2`) & Phe4 locking mechanism (`p`) | **Completed** |
 | [**BRAF (WT & V600E)**](systems/braf/README.md) | Ser/Thr Protein Kinase | Oncogenic V600E shift: Phe595 ($\chi_1, \chi_2$), `Lys483–Glu501` salt bridge & `Asp594–Ser602` A-loop | **Completed** |
-| [**Human GlyT1**](systems/glyt1/README.md) | SLC6 Neurotransmitter Transporter | Alternating-access gating (`R71–D474` TM1↔TM10 & `Y62–W322` TM1↔TM6) distance MSM | **Completed** |
+| [**Human GlyT1**](systems/glyt1/README.md) | SLC6 Neurotransmitter Transporter | Alternating-access gating (`R71–D474`, `Y62–W322`) & `Y62` ($\chi_1$) flipping distance MSM | **Completed** |
 | [**IRAK4 Kinase**](systems/irak4/README.md) | Ser/Thr Protein Kinase | DFG-Phe330 ($\chi_1, \chi_2$) flipping & `Lys213–Glu233` salt-bridge coupling | **Completed** |
-| [**Human BAX**](systems/bax/README.md) | BCL-2 Apoptosis Regulator | C-terminal $\alpha 9$-helix dislodgement (`RMSD_α9`, groove COM & helicity) | **Completed** |
-| TNF | Trimeric Cytokine | Multi-system conformational landscape benchmark | *Planned* |
+| [**Human BAX**](systems/bax/README.md) | BCL-2 Apoptosis Regulator | C-terminal $\alpha 9$-helix dislodgement (`RMSD_α9`, $\alpha 5$–$\alpha 9$ groove COM, `Asp98–Ser184` latch & $\alpha 9$ helicity) 3D MSM | **Completed** |
 
 ---
 
