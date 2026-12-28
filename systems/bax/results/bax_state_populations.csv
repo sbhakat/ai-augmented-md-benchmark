@@ -1,0 +1,7 @@
+Ensemble,n_samples,Closed_pct,Partially_Displaced_pct,Dislodged_pct,rmsd_min_nm,rmsd_median_nm,rmsd_p90_nm,rmsd_max_nm,groove_com_min_nm,groove_com_max_nm,a9_helicity_mean_pct,a9_helicity_min_pct
+MD MSM,155000,33.61,63.18,3.2,0.131,0.549,0.679,3.15,,,,
+Unweighted MD,155000,38.41,56.97,4.62,0.131,0.549,0.679,3.15,,,,
+AF2 subsampling (n = 32),32,84.38,3.12,12.5,0.0,0.371,0.789,2.793,1.294,2.78,99.0,95.5
+BioEmu-2 (n = 200),200,95.5,4.5,0.0,0.147,0.349,0.442,0.583,1.091,1.537,74.8,36.4
+Gibbs 300 K (n = 100),100,100.0,0.0,0.0,0.088,0.169,0.285,0.443,1.247,1.562,95.6,63.6
+Gibbs 310 K (n = 100),100,100.0,0.0,0.0,0.089,0.186,0.259,0.377,1.225,1.493,94.6,77.3

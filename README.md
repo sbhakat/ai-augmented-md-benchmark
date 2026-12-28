@@ -29,7 +29,8 @@ Each system lives in its own folder under `systems/<system_name>/` containing it
 | [**BRAF (WT & V600E)**](systems/braf/README.md) | Ser/Thr Protein Kinase | Oncogenic V600E shift: Phe595 ($\chi_1, \chi_2$), `Lys483–Glu501` salt bridge & `Asp594–Ser602` A-loop | **Completed** |
 | [**Human GlyT1**](systems/glyt1/README.md) | SLC6 Neurotransmitter Transporter | Alternating-access gating (`R71–D474` TM1↔TM10 & `Y62–W322` TM1↔TM6) distance MSM | **Completed** |
 | [**IRAK4 Kinase**](systems/irak4/README.md) | Ser/Thr Protein Kinase | DFG-Phe330 ($\chi_1, \chi_2$) flipping & `Lys213–Glu233` salt-bridge coupling | **Completed** |
-| BAX, TNF | Apoptosis regulators, cytokines | Multi-system conformational landscape benchmark | *Planned* |
+| [**Human BAX**](systems/bax/README.md) | BCL-2 Apoptosis Regulator | C-terminal $\alpha 9$-helix dislodgement (`RMSD_α9`, groove COM & helicity) | **Completed** |
+| TNF | Trimeric Cytokine | Multi-system conformational landscape benchmark | *Planned* |
 
 ---
 
